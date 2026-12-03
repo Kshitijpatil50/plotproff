@@ -47,6 +47,7 @@ import {
   fetchDeedHistory,
   verifyBoundary,
   verifyChainOfTitle,
+  subscribeChainUpdates,
 } from '../services/blockchain';
 import { LeafletMap } from '../components/LeafletMap';
 import { NFTCard } from '../components/NFTCard';
@@ -65,14 +66,16 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
   const [deeds, setDeeds] = useState<DeedRecord[]>([]);
   const [boundaryCheck, setBoundaryCheck] = useState<{
     valid: boolean;
+    registered: boolean;
     computedHash: string | null;
     onChainHash: string | null;
     reason?: string;
-  }>({ valid: true, computedHash: null, onChainHash: null });
+  }>({ valid: false, registered: false, computedHash: null, onChainHash: null });
 
   const [loading, setLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeModalDoc, setActiveModalDoc] = useState<DocumentDoc | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   // Document verification states for deed list
   const [docVerifyStates, setDocVerifyStates] = useState<Record<string, 'matched' | 'mismatch' | 'loading'>>({});
@@ -86,13 +89,14 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     fileName?: string;
   }>({ checked: false, matched: false });
 
+  const loadSeqRef = React.useRef(0);
+
   // Load data
   const loadPlotData = async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const pDoc = await getPlotDoc(plotId);
-      setPlotDoc(pDoc);
-
       const [cPlot, cSale, cDeeds, bCheck] = await Promise.all([
         fetchPlotState(plotId),
         fetchSaleState(plotId),
@@ -100,6 +104,8 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
         verifyBoundary(plotId),
       ]);
 
+      if (seq !== loadSeqRef.current) return;
+      setPlotDoc(pDoc);
       setOnChain(cPlot);
       setSale(cSale);
       setDeeds(cDeeds);
@@ -107,19 +113,36 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     } catch (err) {
       console.warn('Error loading plot data:', err);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    setDropCheckResult({ checked: false, matched: false });
+    setDocVerifyStates({});
+    setActiveModalDoc(null);
     loadPlotData();
+
     const unsubWallets = subscribeWallets(setWallets);
     const unsubPlots = subscribePlots(setAllPlots);
+    const unsubChain = subscribeChainUpdates(loadPlotData);
     return () => {
       unsubWallets();
       unsubPlots();
+      unsubChain();
     };
   }, [plotId]);
+
+  // Re-verify boundary when Firestore plot coordinates change (e.g. demo tamper/restore)
+  useEffect(() => {
+    const current = allPlots.find((p) => p.id === plotId);
+    if (current) {
+      setPlotDoc(current);
+      verifyBoundary(plotId).then(setBoundaryCheck).catch(() => {});
+    }
+  }, [allPlots, plotId]);
 
   // Determine Plot Status
   let status: PlotStatus = 'clear';
@@ -131,7 +154,7 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
 
   // Get nickname or short address
   const getPartyDisplay = (addr: string) => {
-    if (!addr || addr === ZERO_ADDRESS) return 'Cadastre Registrar';
+    if (!addr || addr.toLowerCase() === ZERO_ADDRESS.toLowerCase()) return 'Cadastre Registrar';
     const lower = addr.toLowerCase();
     const w = wallets[lower];
     return w ? `${w.nick} (${shortAddress(addr)})` : shortAddress(addr);
@@ -150,16 +173,20 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     }
 
     let computed = '';
-    if (docItem.text) {
-      computed = computeDocumentHash(docItem.text);
-    } else if (docItem.dataBase64) {
-      const bin = atob(docItem.dataBase64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      computed = computeDocumentHash(bytes);
+    try {
+      if (docItem.text) {
+        computed = computeDocumentHash(docItem.text);
+      } else if (docItem.dataBase64) {
+        const bin = atob(docItem.dataBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        computed = computeDocumentHash(bytes);
+      }
+    } catch {
+      computed = '';
     }
 
-    if (computed.toLowerCase() === docHash.toLowerCase()) {
+    if (computed && computed.toLowerCase() === docHash.toLowerCase()) {
       setDocVerifyStates((prev) => ({ ...prev, [docHash]: 'matched' }));
     } else {
       setDocVerifyStates((prev) => ({ ...prev, [docHash]: 'mismatch' }));
@@ -172,7 +199,6 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     if (docItem) {
       setActiveModalDoc(docItem);
     } else {
-      // Mock doc if not saved yet
       setActiveModalDoc({
         hash: docHash as any,
         name: `Deed-Document-${shortHash(docHash)}.txt`,
@@ -187,16 +213,11 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     }
   };
 
-  // Check an uploaded file in drop zone
-  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const checkDroppedFile = async (file: File) => {
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
     const computedHash = computeDocumentHash(bytes);
 
-    // Check if this matches any deed's documentHash
     const matchingDeed = deeds.find(
       (d) => d.documentHash.toLowerCase() === computedHash.toLowerCase()
     );
@@ -210,11 +231,24 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
     });
   };
 
+  // Check an uploaded file in drop zone
+  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await checkDroppedFile(file);
+  };
+
   const handlePrint = () => {
     window.print();
   };
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : `/#/plot/${plotId}`;
+  const parcelIds =
+    allPlots.length > 0
+      ? allPlots.map((p) => p.id)
+      : Array.from({ length: 12 }, (_, i) => i + 1);
+  const plotStatusesMap = React.useMemo(() => ({ [plotId]: status }), [plotId, status]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -359,7 +393,7 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
       {/* Parcel Selection Rail */}
       <div className="flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-thin no-print">
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400 flex-shrink-0">Cadastre Parcels:</span>
-        {Array.from({ length: 12 }, (_, i) => i + 1).map((id) => (
+        {parcelIds.map((id) => (
           <a
             key={id}
             href={`#/plot/${id}`}
@@ -395,7 +429,7 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
             <LeafletMap
               highlightPolygon={plotDoc?.polygon}
               selectedPlotId={plotId}
-              plotStatuses={{ [plotId]: status }}
+              plotStatuses={plotStatusesMap}
               heightClass="h-[360px] sm:h-[420px]"
             />
           </div>
@@ -403,13 +437,19 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
           {/* Boundary Integrity Badge */}
           <div
             className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition ${
-              boundaryCheck.valid
+              !boundaryCheck.registered
+                ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
+                : boundaryCheck.valid
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
                 : 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-500/60 text-red-900 dark:text-red-200 animate-pulse'
             }`}
           >
             <div className="flex items-center space-x-3">
-              {boundaryCheck.valid ? (
+              {!boundaryCheck.registered ? (
+                <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 flex-shrink-0">
+                  <Clock className="w-6 h-6" />
+                </div>
+              ) : boundaryCheck.valid ? (
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 flex-shrink-0">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
@@ -420,31 +460,37 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
               )}
               <div>
                 <h4 className="font-bold text-sm">
-                  {boundaryCheck.valid
+                  {!boundaryCheck.registered
+                    ? 'Pending On-Chain Notarization (Off-chain Survey Ready)'
+                    : boundaryCheck.valid
                     ? 'Boundary matches the on-chain cryptographic record'
                     : 'WARNING: Map polygon coordinates do not match the on-chain hash!'}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                  Hash: {shortHash(boundaryCheck.computedHash || onChain?.boundaryHash)}
+                  Hash: {shortHash(boundaryCheck.computedHash || plotDoc?.boundaryHash || onChain?.boundaryHash)}
                 </p>
               </div>
             </div>
 
             <div className="text-xs font-mono bg-white dark:bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-              Verified by Keccak-256
+              {boundaryCheck.registered ? 'Verified by Keccak-256' : 'Awaiting Registrar'}
             </div>
           </div>
 
           {/* Chain-of-Title Integrity Badge */}
           <div
             className={`p-4 rounded-2xl border flex items-center justify-between ${
-              chainIntegrity.intact
+              !onChain?.exists && deeds.length === 0
+                ? 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                : chainIntegrity.intact
                 ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-500/20 text-emerald-900 dark:text-emerald-300'
                 : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-500/40 text-red-900 dark:text-red-300'
             }`}
           >
             <div className="flex items-center space-x-3">
-              {chainIntegrity.intact ? (
+              {!onChain?.exists && deeds.length === 0 ? (
+                <Clock className="w-5 h-5 text-slate-500 dark:text-slate-400 flex-shrink-0" />
+              ) : chainIntegrity.intact ? (
                 <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
               ) : (
                 <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
@@ -454,7 +500,9 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
                   Chain-of-Title Consensus Verification
                 </span>
                 <span className="text-sm font-semibold">
-                  {chainIntegrity.intact
+                  {!onChain?.exists && deeds.length === 0
+                    ? 'Awaiting initial cadastre registration on Monad'
+                    : chainIntegrity.intact
                     ? `Chain of title intact (${chainIntegrity.count} verified deed${chainIntegrity.count === 1 ? '' : 's'})`
                     : chainIntegrity.error || `Chain broken at deed ${chainIntegrity.brokenAtDeed}`}
                 </span>
@@ -477,7 +525,26 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
               <span className="text-[11px] text-slate-500 dark:text-slate-400">Drag or upload any title deed/agreement</span>
             </div>
 
-            <label className="border-2 border-dashed border-slate-300 dark:border-slate-800 hover:border-emerald-500/60 rounded-xl p-5 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50 dark:bg-slate-950/40 transition">
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingFile(true);
+              }}
+              onDragLeave={() => setIsDraggingFile(false)}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setIsDraggingFile(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) {
+                  await checkDroppedFile(file);
+                }
+              }}
+              className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center cursor-pointer transition ${
+                isDraggingFile
+                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                  : 'border-slate-300 dark:border-slate-800 hover:border-emerald-500/60 bg-slate-50 dark:bg-slate-950/40'
+              }`}
+            >
               <FileText className="w-8 h-8 text-slate-400 dark:text-slate-500 mb-1" />
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Drop PDF, TXT or Agreement document here to verify authenticity
@@ -553,9 +620,10 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-center">
               <button
                 onClick={() => {
-                  navigator.clipboard.writeText(currentUrl);
-                  setCopiedLink(true);
-                  setTimeout(() => setCopiedLink(false), 2000);
+                  navigator.clipboard?.writeText(currentUrl).then(() => {
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }).catch(() => {});
                 }}
                 className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg transition flex items-center space-x-1.5"
               >
@@ -595,7 +663,7 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
         ) : (
           <div className="space-y-4">
             {deeds.map((deed) => {
-              const isInitial = deed.from === ZERO_ADDRESS;
+              const isInitial = deed.from.toLowerCase() === ZERO_ADDRESS.toLowerCase();
               const verifyStatus = docVerifyStates[deed.documentHash];
 
               return (

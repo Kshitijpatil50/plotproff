@@ -20,7 +20,7 @@ import {
   ZERO_ADDRESS,
 } from '../utils/crypto';
 import { subscribePlots, subscribeWallets, getDocument } from '../services/db';
-import { fetchDeedHistory } from '../services/blockchain';
+import { fetchDeedHistory, subscribeChainUpdates } from '../services/blockchain';
 import { DocumentViewerModal } from '../components/DocumentViewerModal';
 
 export const LedgerPage: React.FC = () => {
@@ -51,9 +51,11 @@ export const LedgerPage: React.FC = () => {
     loadDeeds();
     const unsubPlots = subscribePlots(setPlots);
     const unsubWallets = subscribeWallets(setWallets);
+    const unsubChain = subscribeChainUpdates(loadDeeds);
     return () => {
       unsubPlots();
       unsubWallets();
+      unsubChain();
     };
   }, []);
 
@@ -107,7 +109,11 @@ export const LedgerPage: React.FC = () => {
       survey.includes(q) ||
       fromStr.includes(q) ||
       toStr.includes(q) ||
+      d.from.toLowerCase().includes(q) ||
+      d.to.toLowerCase().includes(q) ||
       docHashStr.includes(q) ||
+      d.deedHash.toLowerCase().includes(q) ||
+      (d.transactionHash?.toLowerCase().includes(q) ?? false) ||
       d.plotId.toString().includes(q)
     );
   });
@@ -115,7 +121,7 @@ export const LedgerPage: React.FC = () => {
   // Calculate totals
   const totalVolumeWei = filteredDeeds.reduce((acc, d) => acc + d.price, 0n);
 
-  // Export to CSV
+  // Export to CSV using Blob (avoids '#' URL truncation and escapes quotes)
   const handleExportCSV = () => {
     const headers = [
       'Deed No',
@@ -133,7 +139,7 @@ export const LedgerPage: React.FC = () => {
 
     const rows = filteredDeeds.map((d) => [
       formatDeedNo(d.deedNo),
-      d.timestamp ? new Date(d.timestamp).toISOString() : new Date().toISOString(),
+      d.timestamp ? new Date(d.timestamp).toISOString() : d.blockNumber ? `Block #${d.blockNumber}` : 'Confirmed',
       d.plotId.toString(),
       getSurveyNo(d.plotId),
       d.from,
@@ -145,17 +151,21 @@ export const LedgerPage: React.FC = () => {
       d.transactionHash || '',
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
+    const escapeCell = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+    const csvString = [
+      headers.map(escapeCell).join(','),
+      ...rows.map((row) => row.map(escapeCell).join(',')),
+    ].join('\n');
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `PlotProof_Cadastre_Deeds_Ledger_${Date.now()}.csv`);
+    link.href = url;
+    link.download = `PlotProof_Cadastre_Deeds_Ledger_${Date.now()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -255,7 +265,7 @@ export const LedgerPage: React.FC = () => {
                 </tr>
               ) : (
                 filteredDeeds.map((deed) => {
-                  const isInitial = deed.from === ZERO_ADDRESS;
+                  const isInitial = deed.from.toLowerCase() === ZERO_ADDRESS.toLowerCase();
                   const surveyNo = getSurveyNo(deed.plotId);
 
                   return (
@@ -275,7 +285,11 @@ export const LedgerPage: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap text-[11px]">
-                        {deed.timestamp ? new Date(deed.timestamp).toLocaleDateString() : new Date().toLocaleDateString()}
+                        {deed.timestamp
+                          ? new Date(deed.timestamp).toLocaleDateString()
+                          : deed.blockNumber
+                          ? `Block #${deed.blockNumber}`
+                          : 'Confirmed'}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">

@@ -30,10 +30,10 @@ export default function App() {
 
   // Parse route & plot ID
   const renderCurrentPage = () => {
-    if (currentRoute.startsWith('#/plot/')) {
-      const idStr = currentRoute.replace('#/plot/', '');
+    if (currentRoute === '#/plot' || currentRoute.startsWith('#/plot/')) {
+      const idStr = currentRoute.replace('#/plot/', '').replace('#/plot', '');
       const plotId = parseInt(idStr, 10);
-      return <PlotPage plotId={isNaN(plotId) ? 1 : plotId} />;
+      return <PlotPage plotId={!isNaN(plotId) && plotId >= 1 ? plotId : 1} />;
     }
 
     if (currentRoute === '#/me') {

@@ -134,6 +134,7 @@ export function createWalletClientFromAccount(account: Account) {
 
 // ============================================================================
 // MOCK SIMULATOR STORE (Active when contract is 0x_PLACEHOLDER)
+// Persisted in localStorage so state survives reloads & syncs across tabs
 // ============================================================================
 
 interface MockPlotState {
@@ -155,38 +156,160 @@ interface MockSaleState {
   documentHash: Hash;
 }
 
-const mockPlots: Record<number, MockPlotState> = {};
-const mockSales: Record<number, MockSaleState> = {};
-const mockDeeds: DeedRecord[] = [];
-let mockDeedCounter = 1n;
+interface MockChainState {
+  plots: Record<number, MockPlotState>;
+  sales: Record<number, MockSaleState>;
+  deeds: DeedRecord[];
+  deedCounter: bigint;
+  balances: Record<string, string>; // lowercase address -> wei string
+}
 
-// Initialize mock seeded plot states
-function initMockState() {
-  if (Object.keys(mockPlots).length > 0) return;
-  
-  // Seed demo plots in mock store
+const SIMULATOR_CHAIN_KEY = 'pp_mock_chain_v1';
+
+const chainBroadcast =
+  typeof window !== 'undefined' && 'BroadcastChannel' in window
+    ? new BroadcastChannel('plotproof_events')
+    : null;
+
+function createInitialMockChain(): MockChainState {
+  const plots: Record<number, MockPlotState> = {};
   for (let id = 1; id <= 12; id++) {
-    const surveyNo = `101/${id}`;
-    const village = 'Shivajinagar';
-    const areaSqm = 650;
-    // initial unassigned plots
-    const titleHead = ZERO_HASH;
-    mockPlots[id] = {
+    plots[id] = {
       owner: ZERO_ADDRESS,
-      surveyNo,
-      village,
-      areaSqm,
+      surveyNo: `101/${id}`,
+      village: 'Shivajinagar',
+      areaSqm: 650,
       boundaryHash: ZERO_HASH,
       frozen: false,
       exists: false,
-      titleHead,
+      titleHead: ZERO_HASH,
     };
   }
+  return {
+    plots,
+    sales: {},
+    deeds: [],
+    deedCounter: 1n,
+    balances: {},
+  };
 }
-initMockState();
+
+let memoryChainFallback: MockChainState = createInitialMockChain();
+
+function readMockChain(): MockChainState {
+  if (typeof window === 'undefined') return memoryChainFallback;
+  try {
+    const raw = localStorage.getItem(SIMULATOR_CHAIN_KEY);
+    if (!raw) {
+      const fresh = createInitialMockChain();
+      writeMockChain(fresh, false);
+      return fresh;
+    }
+    const parsed = JSON.parse(raw);
+    const sales: Record<number, MockSaleState> = {};
+    for (const [k, v] of Object.entries(parsed.sales || {})) {
+      const sv = v as any;
+      sales[Number(k)] = {
+        ...sv,
+        price: BigInt(sv.price || '0'),
+      };
+    }
+    const deeds: DeedRecord[] = (parsed.deeds || []).map((d: any) => ({
+      ...d,
+      deedNo: BigInt(d.deedNo || '0'),
+      plotId: BigInt(d.plotId || '0'),
+      price: BigInt(d.price || '0'),
+      blockNumber: d.blockNumber ? BigInt(d.blockNumber) : undefined,
+    }));
+    return {
+      plots: parsed.plots || createInitialMockChain().plots,
+      sales,
+      deeds,
+      deedCounter: BigInt(parsed.deedCounter || '1'),
+      balances: parsed.balances || {},
+    };
+  } catch {
+    return createInitialMockChain();
+  }
+}
+
+function writeMockChain(state: MockChainState, broadcastUpdate = true) {
+  memoryChainFallback = state;
+  if (typeof window === 'undefined') return;
+  try {
+    const serializedSales: Record<string, any> = {};
+    for (const [k, v] of Object.entries(state.sales)) {
+      serializedSales[k] = {
+        ...v,
+        price: v.price.toString(),
+      };
+    }
+    const serializedDeeds = state.deeds.map((d) => ({
+      ...d,
+      deedNo: d.deedNo.toString(),
+      plotId: d.plotId.toString(),
+      price: d.price.toString(),
+      blockNumber: d.blockNumber !== undefined ? d.blockNumber.toString() : undefined,
+    }));
+    localStorage.setItem(
+      SIMULATOR_CHAIN_KEY,
+      JSON.stringify({
+        plots: state.plots,
+        sales: serializedSales,
+        deeds: serializedDeeds,
+        deedCounter: state.deedCounter.toString(),
+        balances: state.balances,
+      })
+    );
+    if (broadcastUpdate) {
+      window.dispatchEvent(new CustomEvent('plotproof:chain-updated'));
+      chainBroadcast?.postMessage({ collectionName: 'chain' });
+    }
+  } catch (err) {
+    console.warn('Failed to persist simulator chain state:', err);
+  }
+}
+
+export function subscribeChainUpdates(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = () => callback();
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SIMULATOR_CHAIN_KEY) callback();
+  };
+  const onMessage = (e: MessageEvent) => {
+    if (e.data?.collectionName === 'chain') callback();
+  };
+
+  window.addEventListener('plotproof:chain-updated', onCustom);
+  window.addEventListener('storage', onStorage);
+  chainBroadcast?.addEventListener('message', onMessage);
+
+  return () => {
+    window.removeEventListener('plotproof:chain-updated', onCustom);
+    window.removeEventListener('storage', onStorage);
+    chainBroadcast?.removeEventListener('message', onMessage);
+  };
+}
+
+function escapeXml(unsafe: string): string {
+  return unsafe.replace(/[<>&'"]/g, (c) => {
+    switch (c) {
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '&': return '&amp;';
+      case '\'': return '&apos;';
+      case '"': return '&quot;';
+      default: return c;
+    }
+  });
+}
 
 // Generates an on-chain SVG data URI for NFT
 export function generateCadastreNFTURI(plotId: number, surveyNo: string, village: string, areaSqm: number, owner: string): string {
+  const safeSurvey = escapeXml(surveyNo);
+  const safeVillage = escapeXml(village);
+  const safeOwner = owner ? `${owner.slice(0, 8)}...${owner.slice(-6)}` : 'Unassigned';
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
     <defs>
       <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -208,9 +331,9 @@ export function generateCadastreNFTURI(plotId: number, surveyNo: string, village
     <circle cx="140" cy="290" r="5" fill="#10b981"/>
     <text x="36" y="52" fill="#94a3b8" font-family="monospace" font-size="12" font-weight="bold">MONAD CADASTRE</text>
     <text x="36" y="80" fill="#f8fafc" font-family="sans-serif" font-size="20" font-weight="800">PLOT #${plotId}</text>
-    <text x="36" y="325" fill="#64748b" font-family="monospace" font-size="11">SURVEY: ${surveyNo} · ${village}</text>
+    <text x="36" y="325" fill="#64748b" font-family="monospace" font-size="11">SURVEY: ${safeSurvey} · ${safeVillage}</text>
     <text x="36" y="348" fill="#10b981" font-family="monospace" font-size="12" font-weight="600">${areaSqm} SQ. METERS</text>
-    <text x="36" y="368" fill="#94a3b8" font-family="monospace" font-size="9">OWNER: ${owner.slice(0, 8)}...${owner.slice(-6)}</text>
+    <text x="36" y="368" fill="#94a3b8" font-family="monospace" font-size="9">OWNER: ${safeOwner}</text>
   </svg>`;
 
   const metadata: NFTMetadata = {
@@ -237,7 +360,6 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
   if (isRealContractConfigured()) {
     const client = getPublicClient();
     try {
-      // 1. ownerOf (reverts if plot does not exist)
       let owner: Address = ZERO_ADDRESS;
       let exists = false;
       try {
@@ -252,7 +374,6 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
         exists = false;
       }
 
-      // 2. plotInfo
       let surveyNo = '';
       let village = '';
       let areaSqm = 0;
@@ -274,7 +395,6 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
         frozen = info[4];
       }
 
-      // 3. titleHead
       let titleHead = ZERO_HASH;
       try {
         titleHead = (await client.readContract({
@@ -285,7 +405,6 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
         })) as Hash;
       } catch {}
 
-      // 4. tokenURI
       let tokenURI = '';
       try {
         tokenURI = (await client.readContract({
@@ -314,9 +433,8 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
     }
   }
 
-  // Fallback simulator
-  initMockState();
-  const mock = mockPlots[plotId];
+  const chain = readMockChain();
+  const mock = chain.plots[plotId];
   if (!mock || !mock.exists) {
     return {
       owner: ZERO_ADDRESS,
@@ -360,9 +478,9 @@ export async function fetchSaleState(plotId: number): Promise<OnChainSale> {
     }
   }
 
-  // Fallback simulator
+  const chain = readMockChain();
   return (
-    mockSales[plotId] || {
+    chain.sales[plotId] || {
       buyer: ZERO_ADDRESS,
       price: 0n,
       paid: false,
@@ -372,14 +490,25 @@ export async function fetchSaleState(plotId: number): Promise<OnChainSale> {
   );
 }
 
-export async function fetchBalance(address: Address): Promise<bigint> {
-  try {
-    const client = getPublicClient();
-    return await client.getBalance({ address });
-  } catch (err) {
-    // Simulated balance if offline or testnet RPC delay
-    return parseEther('0.3');
+export async function fetchBalance(address: Address, defaultSimulatedBalance?: bigint): Promise<bigint> {
+  if (isRealContractConfigured()) {
+    try {
+      const client = getPublicClient();
+      return await client.getBalance({ address });
+    } catch {
+      return 0n;
+    }
   }
+
+  const chain = readMockChain();
+  const key = address.toLowerCase();
+  if (chain.balances[key] !== undefined) {
+    return BigInt(chain.balances[key]);
+  }
+  if (defaultSimulatedBalance !== undefined) {
+    return defaultSimulatedBalance;
+  }
+  return 0n;
 }
 
 export async function fetchRegistrarAddress(): Promise<Address> {
@@ -393,7 +522,7 @@ export async function fetchRegistrarAddress(): Promise<Address> {
       })) as Address;
     } catch {}
   }
-  return '0x8888888888888888888888888888888888888888';
+  return '0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1';
 }
 
 // ============================================================================
@@ -413,11 +542,27 @@ export async function fetchDeedHistory(plotId?: number): Promise<DeedRecord[]> {
 
       const records: DeedRecord[] = [];
       const seen = new Set<string>();
+      const blockTsCache = new Map<bigint, number>();
 
       for (const log of logs as any[]) {
         const key = `${log.transactionHash}_${log.args.deedNo}`;
         if (seen.has(key)) continue;
         seen.add(key);
+
+        let timestamp: number | undefined;
+        if (log.blockNumber !== undefined && log.blockNumber !== null) {
+          if (blockTsCache.has(log.blockNumber)) {
+            timestamp = blockTsCache.get(log.blockNumber);
+          } else {
+            try {
+              const blk = await client.getBlock({ blockNumber: log.blockNumber });
+              timestamp = Number(blk.timestamp) * 1000;
+              blockTsCache.set(log.blockNumber, timestamp);
+            } catch {
+              timestamp = undefined;
+            }
+          }
+        }
 
         records.push({
           deedNo: log.args.deedNo!,
@@ -430,7 +575,7 @@ export async function fetchDeedHistory(plotId?: number): Promise<DeedRecord[]> {
           deedHash: log.args.deedHash!,
           blockNumber: log.blockNumber,
           transactionHash: log.transactionHash,
-          timestamp: Date.now(),
+          timestamp,
         });
       }
 
@@ -440,10 +585,10 @@ export async function fetchDeedHistory(plotId?: number): Promise<DeedRecord[]> {
     }
   }
 
-  // Simulated deeds
+  const chain = readMockChain();
   const filtered = plotId
-    ? mockDeeds.filter((d) => Number(d.plotId) === plotId)
-    : mockDeeds;
+    ? chain.deeds.filter((d) => Number(d.plotId) === plotId)
+    : chain.deeds;
   return [...filtered].sort((a, b) => Number(a.deedNo - b.deedNo));
 }
 
@@ -466,7 +611,6 @@ export function verifyChainOfTitle(
   for (let i = 0; i < deeds.length; i++) {
     const deed = deeds[i];
 
-    // First deed must have prevDeedHash == ZERO_HASH
     if (i === 0) {
       if (deed.prevDeedHash.toLowerCase() !== ZERO_HASH.toLowerCase()) {
         return {
@@ -477,7 +621,6 @@ export function verifyChainOfTitle(
         };
       }
     } else {
-      // Must link to previous deed's deedHash
       const prev = deeds[i - 1];
       if (deed.prevDeedHash.toLowerCase() !== prev.deedHash.toLowerCase()) {
         return {
@@ -489,7 +632,6 @@ export function verifyChainOfTitle(
       }
     }
 
-    // Recompute deedHash
     const expectedHash = computeDeedHash(
       deed.deedNo,
       deed.plotId,
@@ -510,7 +652,6 @@ export function verifyChainOfTitle(
     }
   }
 
-  // Check if last deed matches on-chain titleHead
   if (onChainTitleHead && onChainTitleHead !== ZERO_HASH) {
     const lastDeed = deeds[deeds.length - 1];
     if (lastDeed.deedHash.toLowerCase() !== onChainTitleHead.toLowerCase()) {
@@ -531,6 +672,7 @@ export function verifyChainOfTitle(
  */
 export async function verifyBoundary(plotId: number): Promise<{
   valid: boolean;
+  registered: boolean;
   computedHash: Hash | null;
   onChainHash: Hash | null;
   reason?: string;
@@ -539,6 +681,7 @@ export async function verifyBoundary(plotId: number): Promise<{
   if (!plotDoc || !plotDoc.polygon || plotDoc.polygon.length < 3) {
     return {
       valid: false,
+      registered: false,
       computedHash: null,
       onChainHash: null,
       reason: 'No valid cadastral polygon coordinates found in registry.',
@@ -551,15 +694,17 @@ export async function verifyBoundary(plotId: number): Promise<{
   if (!onChain.exists || onChain.boundaryHash === ZERO_HASH) {
     return {
       valid: false,
+      registered: false,
       computedHash,
       onChainHash: onChain.boundaryHash,
-      reason: 'Plot is not yet registered on-chain.',
+      reason: 'Plot is pending initial on-chain notarization.',
     };
   }
 
   const matches = computedHash.toLowerCase() === onChain.boundaryHash.toLowerCase();
   return {
     valid: matches,
+    registered: true,
     computedHash,
     onChainHash: onChain.boundaryHash,
     reason: matches
@@ -595,9 +740,23 @@ export async function sendNativeDrip(
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 600));
-    return `0xdrip_${Date.now()}` as Hash;
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const amountWei = parseEther(amountEther);
+    const regKey = account.address.toLowerCase();
+    const targetKey = toAddress.toLowerCase();
+
+    const regBal = chain.balances[regKey] !== undefined ? BigInt(chain.balances[regKey]) : parseEther('100');
+    if (regBal < amountWei) {
+      throw new Error('insufficient funds');
+    }
+    const targetBal = chain.balances[targetKey] !== undefined ? BigInt(chain.balances[targetKey]) : 0n;
+
+    chain.balances[regKey] = (regBal - amountWei).toString();
+    chain.balances[targetKey] = (targetBal + amountWei).toString();
+    writeMockChain(chain);
+
+    return `0xdrip_${Date.now().toString(16)}` as Hash;
   });
 }
 
@@ -641,9 +800,13 @@ export async function callRegisterPlot(
       return hash;
     }
 
-    // Mock simulation
-    await new Promise((r) => setTimeout(r, 600));
-    const deedNo = mockDeedCounter++;
+    await new Promise((r) => setTimeout(r, 500));
+    const chain = readMockChain();
+    if (chain.plots[params.plotId]?.exists) {
+      throw new Error('PlotExists');
+    }
+
+    const deedNo = chain.deedCounter++;
     const prevDeedHash = ZERO_HASH;
     const deedHash = computeDeedHash(
       deedNo,
@@ -654,8 +817,9 @@ export async function callRegisterPlot(
       params.titleDocHash,
       prevDeedHash
     );
+    const txHash = `0xreg_${Date.now().toString(16)}` as Hash;
 
-    mockPlots[params.plotId] = {
+    chain.plots[params.plotId] = {
       owner: params.owner,
       surveyNo: params.surveyNo,
       village: params.village,
@@ -666,7 +830,7 @@ export async function callRegisterPlot(
       titleHead: deedHash,
     };
 
-    mockDeeds.push({
+    chain.deeds.push({
       deedNo,
       plotId: BigInt(params.plotId),
       from: ZERO_ADDRESS,
@@ -675,11 +839,12 @@ export async function callRegisterPlot(
       documentHash: params.titleDocHash,
       prevDeedHash,
       deedHash,
-      transactionHash: `0xreg_${Date.now()}` as Hash,
+      transactionHash: txHash,
       timestamp: Date.now(),
     });
 
-    return `0xreg_${Date.now()}` as Hash;
+    writeMockChain(chain);
+    return txHash;
   });
 }
 
@@ -717,20 +882,36 @@ export async function callProposeSale(
       return hash;
     }
 
-    // Mock simulation
-    await new Promise((r) => setTimeout(r, 500));
-    const currentSale = mockSales[params.plotId];
-    if (currentSale && currentSale.active) {
-      const err = new Error('SaleActive');
-      throw err;
-    }
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const plot = chain.plots[params.plotId];
 
-    const plot = mockPlots[params.plotId];
-    if (plot && plot.frozen) {
+    if (!plot || !plot.exists) {
+      throw new Error('NoPlot');
+    }
+    if (plot.owner.toLowerCase() !== account.address.toLowerCase()) {
+      throw new Error('NotOwner');
+    }
+    if (plot.frozen) {
       throw new Error('Frozen');
     }
 
-    mockSales[params.plotId] = {
+    const currentSale = chain.sales[params.plotId];
+    if (currentSale && currentSale.active) {
+      throw new Error('SaleActive');
+    }
+    if (
+      !params.buyer ||
+      params.buyer.toLowerCase() === ZERO_ADDRESS.toLowerCase() ||
+      params.buyer.toLowerCase() === plot.owner.toLowerCase()
+    ) {
+      throw new Error('BadBuyer');
+    }
+    if (!params.saleDocHash || params.saleDocHash === ZERO_HASH) {
+      throw new Error('NoDocument');
+    }
+
+    chain.sales[params.plotId] = {
       buyer: params.buyer,
       price: params.price,
       paid: false,
@@ -738,7 +919,8 @@ export async function callProposeSale(
       documentHash: params.saleDocHash,
     };
 
-    return `0xsale_${Date.now()}` as Hash;
+    writeMockChain(chain);
+    return `0xsale_${Date.now().toString(16)}` as Hash;
   });
 }
 
@@ -770,12 +952,29 @@ export async function callPayForPlot(
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 600));
-    if (mockSales[params.plotId]) {
-      mockSales[params.plotId].paid = true;
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const plot = chain.plots[params.plotId];
+    const sale = chain.sales[params.plotId];
+
+    if (!plot || !plot.exists) throw new Error('NoPlot');
+    if (plot.frozen) throw new Error('Frozen');
+    if (!sale || !sale.active) throw new Error('NoSale');
+    if (sale.buyer.toLowerCase() !== account.address.toLowerCase()) throw new Error('NotBuyer');
+    if (sale.paid) throw new Error('AlreadyPaid');
+    if (params.price !== sale.price) throw new Error('WrongAmount');
+
+    const buyerKey = account.address.toLowerCase();
+    const buyerBal = chain.balances[buyerKey] !== undefined ? BigInt(chain.balances[buyerKey]) : 0n;
+    if (buyerBal < params.price) {
+      throw new Error('insufficient funds');
     }
-    return `0xpay_${Date.now()}` as Hash;
+
+    chain.balances[buyerKey] = (buyerBal - params.price).toString();
+    sale.paid = true;
+    writeMockChain(chain);
+
+    return `0xpay_${Date.now().toString(16)}` as Hash;
   });
 }
 
@@ -803,47 +1002,59 @@ export async function callApproveSale(
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 700));
-    const sale = mockSales[plotId];
-    const plot = mockPlots[plotId];
-    if (sale && plot) {
-      const deedNo = mockDeedCounter++;
-      const prevDeedHash = plot.titleHead;
-      const deedHash = computeDeedHash(
-        deedNo,
-        BigInt(plotId),
-        plot.owner,
-        sale.buyer,
-        sale.price,
-        sale.documentHash,
-        prevDeedHash
-      );
+    await new Promise((r) => setTimeout(r, 500));
+    const chain = readMockChain();
+    const sale = chain.sales[plotId];
+    const plot = chain.plots[plotId];
 
-      mockDeeds.push({
-        deedNo,
-        plotId: BigInt(plotId),
-        from: plot.owner,
-        to: sale.buyer,
-        price: sale.price,
-        documentHash: sale.documentHash,
-        prevDeedHash,
-        deedHash,
-        transactionHash: `0xdeed_${Date.now()}` as Hash,
-        timestamp: Date.now(),
-      });
+    if (!plot || !plot.exists) throw new Error('NoPlot');
+    if (plot.frozen) throw new Error('Frozen');
+    if (!sale || !sale.active) throw new Error('NoSale');
+    if (!sale.paid) throw new Error('NotReady');
 
-      plot.owner = sale.buyer;
-      plot.titleHead = deedHash;
-      mockSales[plotId] = {
-        buyer: ZERO_ADDRESS,
-        price: 0n,
-        paid: false,
-        active: false,
-        documentHash: ZERO_HASH,
-      };
-    }
-    return `0xapprove_${Date.now()}` as Hash;
+    const deedNo = chain.deedCounter++;
+    const prevDeedHash = plot.titleHead;
+    const deedHash = computeDeedHash(
+      deedNo,
+      BigInt(plotId),
+      plot.owner,
+      sale.buyer,
+      sale.price,
+      sale.documentHash,
+      prevDeedHash
+    );
+    const txHash = `0xdeed_${Date.now().toString(16)}` as Hash;
+
+    // Disburse escrow funds to seller
+    const sellerKey = plot.owner.toLowerCase();
+    const sellerBal = chain.balances[sellerKey] !== undefined ? BigInt(chain.balances[sellerKey]) : 0n;
+    chain.balances[sellerKey] = (sellerBal + sale.price).toString();
+
+    chain.deeds.push({
+      deedNo,
+      plotId: BigInt(plotId),
+      from: plot.owner,
+      to: sale.buyer,
+      price: sale.price,
+      documentHash: sale.documentHash,
+      prevDeedHash,
+      deedHash,
+      transactionHash: txHash,
+      timestamp: Date.now(),
+    });
+
+    plot.owner = sale.buyer;
+    plot.titleHead = deedHash;
+    chain.sales[plotId] = {
+      buyer: ZERO_ADDRESS,
+      price: 0n,
+      paid: false,
+      active: false,
+      documentHash: ZERO_HASH,
+    };
+
+    writeMockChain(chain);
+    return txHash;
   });
 }
 
@@ -865,16 +1076,42 @@ export async function callCancelSale(
       });
 
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== 'success') {
+        throw new Error('Sale cancellation reverted.');
+      }
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 500));
-    if (mockSales[plotId]) {
-      mockSales[plotId].active = false;
-      mockSales[plotId].paid = false;
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const plot = chain.plots[plotId];
+    const sale = chain.sales[plotId];
+
+    if (!plot || !plot.exists) throw new Error('NoPlot');
+    if (plot.frozen) throw new Error('Frozen');
+    if (!sale || !sale.active) throw new Error('NoSale');
+
+    const caller = account.address.toLowerCase();
+    if (caller !== plot.owner.toLowerCase() && caller !== sale.buyer.toLowerCase()) {
+      throw new Error('NotParty');
     }
-    return `0xcancel_${Date.now()}` as Hash;
+
+    if (sale.paid && sale.price > 0n) {
+      const buyerKey = sale.buyer.toLowerCase();
+      const buyerBal = chain.balances[buyerKey] !== undefined ? BigInt(chain.balances[buyerKey]) : 0n;
+      chain.balances[buyerKey] = (buyerBal + sale.price).toString();
+    }
+
+    chain.sales[plotId] = {
+      buyer: ZERO_ADDRESS,
+      price: 0n,
+      paid: false,
+      active: false,
+      documentHash: ZERO_HASH,
+    };
+    writeMockChain(chain);
+
+    return `0xcancel_${Date.now().toString(16)}` as Hash;
   });
 }
 
@@ -897,15 +1134,22 @@ export async function callRaiseDispute(
       });
 
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== 'success') {
+        throw new Error('Raise dispute transaction reverted.');
+      }
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 500));
-    if (mockPlots[plotId]) {
-      mockPlots[plotId].frozen = true;
-    }
-    return `0xdisp_${Date.now()}` as Hash;
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const plot = chain.plots[plotId];
+    if (!plot || !plot.exists) throw new Error('NoPlot');
+    if (plot.frozen) throw new Error('Frozen');
+
+    plot.frozen = true;
+    writeMockChain(chain);
+
+    return `0xdisp_${Date.now().toString(16)}` as Hash;
   });
 }
 
@@ -928,18 +1172,36 @@ export async function callResolveDispute(
       });
 
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== 'success') {
+        throw new Error('Resolve dispute transaction reverted.');
+      }
       return hash;
     }
 
-    // Mock
-    await new Promise((r) => setTimeout(r, 600));
-    if (mockPlots[plotId]) {
-      mockPlots[plotId].frozen = false;
+    await new Promise((r) => setTimeout(r, 450));
+    const chain = readMockChain();
+    const plot = chain.plots[plotId];
+    if (!plot || !plot.exists) throw new Error('NoPlot');
+    if (!plot.frozen) throw new Error('NotFrozen');
+
+    plot.frozen = false;
+    const sale = chain.sales[plotId];
+    if (cancelPendingSale && sale && sale.active) {
+      if (sale.paid && sale.price > 0n) {
+        const buyerKey = sale.buyer.toLowerCase();
+        const buyerBal = chain.balances[buyerKey] !== undefined ? BigInt(chain.balances[buyerKey]) : 0n;
+        chain.balances[buyerKey] = (buyerBal + sale.price).toString();
+      }
+      chain.sales[plotId] = {
+        buyer: ZERO_ADDRESS,
+        price: 0n,
+        paid: false,
+        active: false,
+        documentHash: ZERO_HASH,
+      };
     }
-    if (cancelPendingSale && mockSales[plotId]) {
-      mockSales[plotId].active = false;
-      mockSales[plotId].paid = false;
-    }
-    return `0xres_${Date.now()}` as Hash;
+
+    writeMockChain(chain);
+    return `0xres_${Date.now().toString(16)}` as Hash;
   });
 }

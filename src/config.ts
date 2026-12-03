@@ -13,10 +13,18 @@ export const CONTRACT_ADDRESS: `0x${string}` = (
 
 // 2. DEPLOY BLOCK: Replace with the block number where your contract was deployed.
 // e.g. 1234567n
-export const DEPLOY_BLOCK: bigint = BigInt(
-  (typeof window !== 'undefined' && localStorage.getItem('pp_deploy_block')) ||
-  "0"
-);
+function parseSafeDeployBlock(): bigint {
+  if (typeof window === 'undefined') return 0n;
+  try {
+    const raw = localStorage.getItem('pp_deploy_block')?.trim();
+    if (!raw || !/^\d+$/.test(raw)) return 0n;
+    return BigInt(raw);
+  } catch {
+    return 0n;
+  }
+}
+
+export const DEPLOY_BLOCK: bigint = parseSafeDeployBlock();
 
 // 3. MONAD TESTNET CHAIN SPECIFICATION
 export const MONAD_TESTNET = defineChain({

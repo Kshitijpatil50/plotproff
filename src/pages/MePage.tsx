@@ -51,7 +51,7 @@ import {
   callCancelSale,
   callRaiseDispute,
   formatContractError,
-  isTransactionLockActive,
+  subscribeChainUpdates,
 } from '../services/blockchain';
 import { NFTCard } from '../components/NFTCard';
 import { DocumentViewerModal } from '../components/DocumentViewerModal';
@@ -64,6 +64,7 @@ export const MePage: React.FC = () => {
   const [copiedAddr, setCopiedAddr] = useState(false);
 
   const [allWallets, setAllWallets] = useState<Record<string, WalletDoc>>({});
+  const [walletsLoaded, setWalletsLoaded] = useState(false);
   const [plots, setPlots] = useState<PlotDoc[]>([]);
   const [myPlots, setMyPlots] = useState<Array<{ doc: PlotDoc; onChain: OnChainPlot; sale: OnChainSale }>>([]);
   const [incomingOffers, setIncomingOffers] = useState<Array<{ plotId: number; doc: PlotDoc; sale: OnChainSale }>>([]);
@@ -76,15 +77,11 @@ export const MePage: React.FC = () => {
   const [sellModalPlot, setSellModalPlot] = useState<{ plotId: number; surveyNo: string } | null>(null);
   const [sellBuyerAddr, setSellBuyerAddr] = useState<string>('');
   const [sellPriceMon, setSellPriceMon] = useState<string>('0.01');
-  const [customSaleDoc, setCustomSaleDoc] = useState<{ name: string; bytes?: Uint8Array; text?: string } | null>(null);
-  const [showAgreementPreview, setShowAgreementPreview] = useState(true);
+  const [customSaleDoc, setCustomSaleDoc] = useState<{ name: string; mime: string; bytes?: Uint8Array } | null>(null);
 
   // Dispute Modal State
   const [disputeModalPlotId, setDisputeModalPlotId] = useState<number | null>(null);
   const [disputeReason, setDisputeReason] = useState<string>('');
-
-  // Document modal preview
-  const [activeModalDoc, setActiveModalDoc] = useState<DocumentDoc | null>(null);
 
   // Init burner wallet
   useEffect(() => {
@@ -94,7 +91,10 @@ export const MePage: React.FC = () => {
 
   // Subscribe DB
   useEffect(() => {
-    const unsubWallets = subscribeWallets(setAllWallets);
+    const unsubWallets = subscribeWallets((map) => {
+      setAllWallets(map);
+      setWalletsLoaded(true);
+    });
     const unsubPlots = subscribePlots(setPlots);
     return () => {
       unsubWallets();
@@ -103,20 +103,26 @@ export const MePage: React.FC = () => {
   }, []);
 
   // Update wallet doc & balance
-  const refreshWalletState = async () => {
+  const refreshBalance = async () => {
     if (!burner) return;
     const addr = burner.account.address as Address;
     const b = await fetchBalance(addr);
     setBalance(b);
+  };
 
+  useEffect(() => {
+    if (!burner || !walletsLoaded) return;
+    const addr = burner.account.address as Address;
     const existing = allWallets[addr.toLowerCase()];
+
     if (existing) {
-      setNickname(existing.nick);
+      if (!isEditingNick) {
+        setNickname(existing.nick);
+      }
     } else {
-      // First visit: create nickname & request drip
       const defaultNick = `Trader-${addr.substring(2, 6)}`;
       setNickname(defaultNick);
-      await saveWallet({
+      saveWallet({
         address: addr,
         nick: defaultNick,
         dripped: false,
@@ -124,13 +130,8 @@ export const MePage: React.FC = () => {
         ts: Date.now(),
       });
     }
-  };
-
-  useEffect(() => {
-    if (burner) {
-      refreshWalletState();
-    }
-  }, [burner, allWallets]);
+    refreshBalance();
+  }, [burner, walletsLoaded, allWallets]);
 
   // Find plots I own and incoming offers
   const refreshPlotsState = async () => {
@@ -164,9 +165,15 @@ export const MePage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (plots.length > 0 && burner) {
+    if (!burner) return;
+    if (plots.length > 0) {
       refreshPlotsState();
     }
+    const unsubChain = subscribeChainUpdates(() => {
+      refreshBalance();
+      refreshPlotsState();
+    });
+    return () => unsubChain();
   }, [plots, burner]);
 
   const handleSaveNickname = async () => {
@@ -199,29 +206,47 @@ export const MePage: React.FC = () => {
     setCustomSaleDoc(null);
   };
 
+  const uint8ToBase64 = (bytes: Uint8Array): string => {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  };
+
   const executeProposeSale = async () => {
     if (!burner || !sellModalPlot || !sellBuyerAddr) return;
+
+    const trimmedPrice = sellPriceMon.trim();
+    const numPrice = Number(trimmedPrice);
+    if (!trimmedPrice || isNaN(numPrice) || numPrice <= 0) {
+      setTxNotice({ type: 'error', msg: 'Enter a valid positive sale price in MON.' });
+      return;
+    }
+
     setIsTxPending(true);
     setTxNotice(null);
 
     try {
+      const priceWei = parseEther(trimmedPrice);
       const sellerNick = nickname || shortAddress(burner.account.address);
       const buyerDoc = allWallets[sellBuyerAddr.toLowerCase()];
       const buyerNick = buyerDoc ? buyerDoc.nick : shortAddress(sellBuyerAddr);
 
-      // Generate or read document
       let docText = '';
       let docHash: Hash;
       let docName = `Sale-Agreement-Plot-${sellModalPlot.plotId}.txt`;
+      let docMime = 'text/plain';
       let docSize = 0;
       let base64Data: string | undefined = undefined;
 
       if (customSaleDoc && customSaleDoc.bytes) {
         docHash = computeDocumentHash(customSaleDoc.bytes);
         docName = customSaleDoc.name;
+        docMime = customSaleDoc.mime;
         docSize = customSaleDoc.bytes.length;
-        // encode base64
-        base64Data = btoa(String.fromCharCode(...customSaleDoc.bytes));
+        base64Data = uint8ToBase64(customSaleDoc.bytes);
       } else {
         docText = generateSaleAgreementText({
           plotId: sellModalPlot.plotId,
@@ -230,18 +255,17 @@ export const MePage: React.FC = () => {
           sellerAddress: burner.account.address,
           buyerNick,
           buyerAddress: sellBuyerAddr,
-          priceMon: sellPriceMon,
+          priceMon: trimmedPrice,
           date: new Date().toISOString(),
         });
         docHash = computeDocumentHash(docText);
         docSize = docText.length;
       }
 
-      // Save document to off-chain store
       await saveDocument({
         hash: docHash,
         name: docName,
-        mime: 'text/plain',
+        mime: docMime,
         size: docSize,
         kind: 'sale',
         plotId: sellModalPlot.plotId,
@@ -251,8 +275,6 @@ export const MePage: React.FC = () => {
         dataBase64: base64Data,
       });
 
-      // Call proposeSale on contract
-      const priceWei = parseEther(sellPriceMon);
       const txHash = await callProposeSale(burner.privateKey, {
         plotId: sellModalPlot.plotId,
         buyer: sellBuyerAddr as Address,
@@ -344,7 +366,7 @@ export const MePage: React.FC = () => {
         msg: 'Escrow payment funded! Awaiting Registrar witness approval to finalize deed.',
         txHash,
       });
-      await refreshWalletState();
+      await refreshBalance();
       await refreshPlotsState();
     } catch (err) {
       const msg = formatContractError(err);
@@ -367,6 +389,7 @@ export const MePage: React.FC = () => {
         msg: 'Pending sale cancelled successfully.',
         txHash,
       });
+      await refreshBalance();
       await refreshPlotsState();
     } catch (err) {
       const msg = formatContractError(err);
@@ -384,7 +407,8 @@ export const MePage: React.FC = () => {
 
     try {
       const reasonHash = computeDocumentHash(disputeReason.trim());
-      // Save dispute to off-chain db
+      const txHash = await callRaiseDispute(burner.privateKey, disputeModalPlotId, reasonHash);
+
       await saveDispute({
         plotId: disputeModalPlotId,
         reason: disputeReason.trim(),
@@ -392,7 +416,6 @@ export const MePage: React.FC = () => {
         ts: Date.now(),
       });
 
-      const txHash = await callRaiseDispute(burner.privateKey, disputeModalPlotId, reasonHash);
       setTxNotice({
         type: 'success',
         msg: 'Dispute raised! Plot is now cryptographically frozen on-chain.',
@@ -461,10 +484,11 @@ export const MePage: React.FC = () => {
               </span>
               <button
                 onClick={() => {
-                  if (burner) {
-                    navigator.clipboard.writeText(burner.account.address);
-                    setCopiedAddr(true);
-                    setTimeout(() => setCopiedAddr(false), 2000);
+                  if (burner && navigator.clipboard) {
+                    navigator.clipboard.writeText(burner.account.address).then(() => {
+                      setCopiedAddr(true);
+                      setTimeout(() => setCopiedAddr(false), 2000);
+                    }).catch(() => {});
                   }
                 }}
                 className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
@@ -780,10 +804,12 @@ export const MePage: React.FC = () => {
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (file) {
                           const buf = await file.arrayBuffer();
                           setCustomSaleDoc({
                             name: file.name,
+                            mime: file.type || 'application/octet-stream',
                             bytes: new Uint8Array(buf),
                           });
                         }
@@ -793,9 +819,16 @@ export const MePage: React.FC = () => {
                 </div>
 
                 {customSaleDoc ? (
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
-                    Custom document attached: {customSaleDoc.name}
-                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
+                    <span className="truncate">Custom document attached: {customSaleDoc.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomSaleDoc(null)}
+                      className="text-red-600 dark:text-red-400 hover:underline ml-2 flex-shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 ) : (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-pre-line leading-relaxed">
                     Auto-generated legal conveyance deed will be hashed with Keccak-256 and committed on-chain as saleDocHash.

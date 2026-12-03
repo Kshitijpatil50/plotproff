@@ -29,16 +29,40 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
     typeof window !== 'undefined' ? localStorage.getItem('pp_deploy_block') || String(DEPLOY_BLOCK) : String(DEPLOY_BLOCK)
   );
   const [savedNotice, setSavedNotice] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   const saveSettings = () => {
+    const trimmedContract = contractInput.trim() || '0x_PLACEHOLDER';
+    const trimmedBlock = deployBlockInput.trim() || '0';
+
+    if (
+      trimmedContract !== '0x_PLACEHOLDER' &&
+      !/^0x[a-fA-F0-9]{40}$/.test(trimmedContract)
+    ) {
+      setSettingsError('Contract address must be 0x_PLACEHOLDER or a valid 42-character 0x hex address.');
+      return;
+    }
+
+    if (!/^\d+$/.test(trimmedBlock)) {
+      setSettingsError('Deployment block number must be a valid non-negative integer.');
+      return;
+    }
+
+    setSettingsError(null);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('pp_contract_address', contractInput.trim());
-      localStorage.setItem('pp_deploy_block', deployBlockInput.trim());
+      localStorage.setItem('pp_contract_address', trimmedContract);
+      localStorage.setItem('pp_deploy_block', trimmedBlock);
       setSavedNotice(true);
       setTimeout(() => {
         window.location.reload();
-      }, 700);
+      }, 600);
     }
+  };
+
+  const resetDefaults = () => {
+    setContractInput('0x_PLACEHOLDER');
+    setDeployBlockInput('0');
+    setSettingsError(null);
   };
 
   const navLinks = [
@@ -222,6 +246,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                 </div>
               </div>
 
+              {settingsError && (
+                <div className="p-2.5 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-xl text-red-700 dark:text-red-300 text-xs">
+                  {settingsError}
+                </div>
+              )}
+
               {savedNotice && (
                 <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-700 dark:text-emerald-400 flex items-center space-x-2">
                   <Check className="w-4 h-4" />
@@ -230,20 +260,31 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end space-x-2">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <button
-                onClick={() => setShowSettings(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition"
+                onClick={resetDefaults}
+                className="px-3 py-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               >
-                Cancel
+                Reset to Simulator
               </button>
-              <button
-                onClick={saveSettings}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs transition flex items-center space-x-1.5"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Save & Reload</span>
-              </button>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => {
+                    setSettingsError(null);
+                    setShowSettings(false);
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={saveSettings}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs transition flex items-center space-x-1.5"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Save & Reload</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

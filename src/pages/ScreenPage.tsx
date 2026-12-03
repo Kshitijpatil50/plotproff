@@ -21,6 +21,7 @@ import {
   fetchPlotState,
   fetchSaleState,
   fetchDeedHistory,
+  subscribeChainUpdates,
 } from '../services/blockchain';
 import { LeafletMap } from '../components/LeafletMap';
 
@@ -32,6 +33,7 @@ export const ScreenPage: React.FC = () => {
   const [deeds, setDeeds] = useState<DeedRecord[]>([]);
   const [tokenizedCount, setTokenizedCount] = useState<number>(0);
   const [pulsePlotId, setPulsePlotId] = useState<number | null>(null);
+  const lastDeedNoRef = React.useRef<bigint>(0n);
 
   // Subscriptions
   useEffect(() => {
@@ -50,6 +52,17 @@ export const ScreenPage: React.FC = () => {
     try {
       const deedHistory = await fetchDeedHistory();
       setDeeds(deedHistory);
+
+      if (deedHistory.length > 0) {
+        const latest = deedHistory[deedHistory.length - 1];
+        if (lastDeedNoRef.current > 0n && latest.deedNo > lastDeedNoRef.current) {
+          setPulsePlotId(Number(latest.plotId));
+          setTimeout(() => setPulsePlotId(null), 4500);
+        }
+        lastDeedNoRef.current = latest.deedNo;
+      } else {
+        lastDeedNoRef.current = 0n;
+      }
 
       const statusMap: Record<number, PlotStatus> = {};
       let tokCount = 0;
@@ -82,9 +95,12 @@ export const ScreenPage: React.FC = () => {
 
   useEffect(() => {
     refreshScreenState();
-    // Light refresh every 6 seconds safe for rate limits
+    const unsubChain = subscribeChainUpdates(refreshScreenState);
     const interval = setInterval(refreshScreenState, 6000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      unsubChain();
+    };
   }, [plots]);
 
   const meUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/me` : '/#/me';
@@ -278,7 +294,7 @@ export const ScreenPage: React.FC = () => {
             </p>
           ) : (
             [...deeds].reverse().map((deed) => {
-              const isInitial = deed.from === ZERO_ADDRESS;
+              const isInitial = deed.from.toLowerCase() === ZERO_ADDRESS.toLowerCase();
               const surveyNo = getSurveyForPlot(deed.plotId);
 
               return (
@@ -301,7 +317,13 @@ export const ScreenPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center space-x-2 text-slate-500">
-                    <span className="text-[11px]">{new Date().toLocaleTimeString()}</span>
+                    <span className="text-[11px]">
+                      {deed.timestamp
+                        ? new Date(deed.timestamp).toLocaleTimeString()
+                        : deed.blockNumber
+                        ? `Block #${deed.blockNumber}`
+                        : 'Confirmed'}
+                    </span>
                     {deed.transactionHash && (
                       <a
                         href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, CheckCircle, AlertTriangle, FileText, Download, Copy, Check } from 'lucide-react';
 import type { DocumentDoc } from '../types';
 import { computeDocumentHash, shortAddress, shortHash } from '../utils/crypto';
@@ -12,36 +12,33 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState<'idle' | 'matched' | 'mismatch'>('idle');
 
+  useEffect(() => {
+    setVerifyState('idle');
+    setCopied(false);
+  }, [document?.hash]);
+
   if (!document) return null;
 
   const handleCopyText = () => {
-    if (document.text) {
-      navigator.clipboard.writeText(document.text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    if (document.text && navigator.clipboard) {
+      navigator.clipboard.writeText(document.text).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => {});
     }
   };
 
   const handleVerify = () => {
     if (document.text) {
       const computed = computeDocumentHash(document.text);
-      if (computed.toLowerCase() === document.hash.toLowerCase()) {
-        setVerifyState('matched');
-      } else {
-        setVerifyState('mismatch');
-      }
+      setVerifyState(computed.toLowerCase() === document.hash.toLowerCase() ? 'matched' : 'mismatch');
     } else if (document.dataBase64) {
-      // Decode base64 to Uint8Array
       try {
         const bin = atob(document.dataBase64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const computed = computeDocumentHash(bytes);
-        if (computed.toLowerCase() === document.hash.toLowerCase()) {
-          setVerifyState('matched');
-        } else {
-          setVerifyState('mismatch');
-        }
+        setVerifyState(computed.toLowerCase() === document.hash.toLowerCase() ? 'matched' : 'mismatch');
       } catch {
         setVerifyState('mismatch');
       }
@@ -49,19 +46,22 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
   };
 
   const handleDownload = () => {
+    const a = window.document.createElement('a');
     if (document.text) {
       const blob = new Blob([document.text], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const a = window.document.createElement('a');
       a.href = url;
       a.download = document.name;
+      window.document.body.appendChild(a);
       a.click();
+      window.document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } else if (document.dataBase64) {
-      const a = window.document.createElement('a');
       a.href = `data:${document.mime || 'application/octet-stream'};base64,${document.dataBase64}`;
       a.download = document.name;
+      window.document.body.appendChild(a);
       a.click();
+      window.document.body.removeChild(a);
     }
   };
 

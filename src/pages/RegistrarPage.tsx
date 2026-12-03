@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { parseEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   Landmark,
@@ -47,7 +48,7 @@ import {
   saveWallet,
   removeDispute,
   saveDocument,
-  generateSeedGrid,
+  seedDemoPlots,
   resetDemoData,
 } from '../services/db';
 import {
@@ -61,6 +62,7 @@ import {
   callResolveDispute,
   formatContractError,
   isRealContractConfigured,
+  subscribeChainUpdates,
 } from '../services/blockchain';
 import { LeafletMap } from '../components/LeafletMap';
 import { NFTCard } from '../components/NFTCard';
@@ -92,6 +94,17 @@ export const RegistrarPage: React.FC = () => {
   const [dripCount, setDripCount] = useState<number>(0);
   const isLoopExecutingRef = useRef<boolean>(false);
   const inFlightDripsRef = useRef<Set<string>>(new Set());
+  const walletsRef = useRef(wallets);
+  const plotsRef = useRef(plots);
+  const autoAssignPlotRef = useRef(autoAssignPlot);
+  const registrarAddressRef = useRef(registrarAddress);
+  const keyErrorRef = useRef(keyError);
+
+  walletsRef.current = wallets;
+  plotsRef.current = plots;
+  autoAssignPlotRef.current = autoAssignPlot;
+  registrarAddressRef.current = registrarAddress;
+  keyErrorRef.current = keyError;
 
   // Manual 4-Corner Register Form
   const [isManualDrawing, setIsManualDrawing] = useState(false);
@@ -134,6 +147,7 @@ export const RegistrarPage: React.FC = () => {
     if (!inMemoryKey || !inMemoryKey.startsWith('0x') || inMemoryKey.length !== 66) {
       setRegistrarAddress(null);
       setKeyError(null);
+      setBalance(0n);
       return;
     }
 
@@ -142,7 +156,7 @@ export const RegistrarPage: React.FC = () => {
       const derivedAddr = account.address as Address;
       setRegistrarAddress(derivedAddr);
 
-      const bal = await fetchBalance(derivedAddr);
+      const bal = await fetchBalance(derivedAddr, parseEther('100'));
       setBalance(bal);
 
       if (isRealContractConfigured()) {
@@ -158,6 +172,7 @@ export const RegistrarPage: React.FC = () => {
     } catch {
       setKeyError('Invalid private key format.');
       setRegistrarAddress(null);
+      setBalance(0n);
     }
   };
 
@@ -206,25 +221,31 @@ export const RegistrarPage: React.FC = () => {
 
   useEffect(() => {
     scanSalesAndDisputes();
-  }, [plots, disputes]);
+    const unsubChain = subscribeChainUpdates(() => {
+      refreshRegistrarState();
+      scanSalesAndDisputes();
+    });
+    return () => unsubChain();
+  }, [plots, disputes, inMemoryKey]);
 
   // 1. Seed 12 Demo Plots in Firestore/DB
   const handleSeedPlots = async () => {
     addLog('Generating 12 geofenced cadastre plots in Firestore...', 'info');
-    const seeds = generateSeedGrid();
-    for (const p of seeds) {
-      await savePlot(p);
-    }
+    await seedDemoPlots();
     addLog('12 demo plots seeded successfully around Pune coordinates.', 'success');
   };
 
-  // 2. Autonomous Drip + Assign Loop
+  // 2. Autonomous Drip + Assign Loop (stable interval via refs)
   useEffect(() => {
-    if (!isLoopRunning || !inMemoryKey || isLoopExecutingRef.current) return;
+    if (!isLoopRunning || !inMemoryKey) return;
 
     const runDripStep = async () => {
-      // Find pending wallets where dripped == false
-      const pendingList = Object.values(wallets).filter(
+      if (isLoopExecutingRef.current || keyErrorRef.current) return;
+
+      const currentWallets = walletsRef.current;
+      const currentPlots = plotsRef.current;
+
+      const pendingList = Object.values(currentWallets).filter(
         (w) => !w.dripped && !inFlightDripsRef.current.has(w.address.toLowerCase())
       );
 
@@ -232,29 +253,28 @@ export const RegistrarPage: React.FC = () => {
 
       const targetWallet = pendingList[0];
       const targetAddr = targetWallet.address;
-      inFlightDripsRef.current.add(targetAddr.toLowerCase());
+      const targetKey = targetAddr.toLowerCase();
+      inFlightDripsRef.current.add(targetKey);
       isLoopExecutingRef.current = true;
 
+      let dripConfirmed = false;
       try {
         addLog(`Autonomous Drip: Sending 0.3 MON to ${targetWallet.nick} (${shortAddress(targetAddr)})...`, 'info');
 
-        // (a) Send 0.3 MON and wait for receipt
         const dripTx = await sendNativeDrip(inMemoryKey as `0x${string}`, targetAddr, '0.3');
+        dripConfirmed = true;
         addLog(`Drip confirmed! Receipt verified on Monad.`, 'success', dripTx);
         setDripCount((c) => c + 1);
 
         let assignedPlotId: number | null = null;
 
-        // (b) If autoAssignPlot is enabled, find next free unassigned plot
-        if (autoAssignPlot) {
-          // Check plots where onChain.exists is false
-          for (const p of plots) {
+        if (autoAssignPlotRef.current) {
+          for (const p of currentPlots) {
             const pState = await fetchPlotState(p.id);
             if (!pState.exists) {
               assignedPlotId = p.id;
               addLog(`Auto-assigning Plot #${p.id} (Survey ${p.surveyNo}) to ${targetWallet.nick}...`, 'info');
 
-              // Generate Title Record document
               const titleText = generateTitleRecordText({
                 plotId: p.id,
                 surveyNo: p.surveyNo,
@@ -266,7 +286,6 @@ export const RegistrarPage: React.FC = () => {
               });
               const titleDocHash = computeDocumentHash(titleText);
 
-              // Save document
               await saveDocument({
                 hash: titleDocHash,
                 name: `Title-Record-Plot-${p.id}.txt`,
@@ -274,12 +293,11 @@ export const RegistrarPage: React.FC = () => {
                 size: titleText.length,
                 kind: 'title',
                 plotId: p.id,
-                createdBy: registrarAddress || ZERO_ADDRESS,
+                createdBy: registrarAddressRef.current || ZERO_ADDRESS,
                 createdAt: Date.now(),
                 text: titleText,
               });
 
-              // Call registerPlot on-chain and wait for receipt
               const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
                 plotId: p.id,
                 owner: targetAddr,
@@ -296,7 +314,6 @@ export const RegistrarPage: React.FC = () => {
           }
         }
 
-        // (c) Update wallet doc
         await saveWallet({
           ...targetWallet,
           dripped: true,
@@ -304,6 +321,9 @@ export const RegistrarPage: React.FC = () => {
           ts: Date.now(),
         });
       } catch (err: any) {
+        if (!dripConfirmed) {
+          inFlightDripsRef.current.delete(targetKey);
+        }
         addLog(`Drip loop error: ${formatContractError(err)}`, 'error');
       } finally {
         isLoopExecutingRef.current = false;
@@ -312,32 +332,46 @@ export const RegistrarPage: React.FC = () => {
       }
     };
 
+    runDripStep();
     const interval = setInterval(runDripStep, 2500);
     return () => clearInterval(interval);
-  }, [isLoopRunning, inMemoryKey, wallets, plots, autoAssignPlot]);
+  }, [isLoopRunning, inMemoryKey]);
 
   // 3. Register Plot Manually (4 corners)
   const handleRegisterManualPlot = async () => {
-    if (!inMemoryKey || manualPolygon.length < 4 || !manualOwner) return;
+    if (!inMemoryKey || manualPolygon.length < 4 || !/^0x[a-fA-F0-9]{40}$/.test(manualOwner.trim())) {
+      addLog('Select 4 map corners and a valid owner wallet address.', 'error');
+      return;
+    }
 
     try {
+      const ownerAddr = manualOwner.trim() as Address;
       const nextId = plots.length > 0 ? Math.max(...plots.map((p) => p.id)) + 1 : 1;
       const boundaryHash = computeBoundaryHash(manualPolygon);
       const areaSqm = computePolygonAreaSqm(manualPolygon);
 
       addLog(`Registering manual Plot #${nextId} (Survey ${manualSurveyNo})...`, 'info');
 
-      // Title Record Doc
       const titleText = generateTitleRecordText({
         plotId: nextId,
         surveyNo: manualSurveyNo,
         village: manualVillage,
         areaSqm,
-        owner: manualOwner,
+        owner: ownerAddr,
         boundaryHash,
         date: new Date().toISOString(),
       });
       const titleDocHash = computeDocumentHash(titleText);
+
+      const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
+        plotId: nextId,
+        owner: ownerAddr,
+        surveyNo: manualSurveyNo,
+        village: manualVillage,
+        areaSqm,
+        boundaryHash,
+        titleDocHash,
+      });
 
       await saveDocument({
         hash: titleDocHash,
@@ -363,16 +397,6 @@ export const RegistrarPage: React.FC = () => {
         createdAt: Date.now(),
       };
       await savePlot(plotDoc);
-
-      const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
-        plotId: nextId,
-        owner: manualOwner as Address,
-        surveyNo: manualSurveyNo,
-        village: manualVillage,
-        areaSqm,
-        boundaryHash,
-        titleDocHash,
-      });
 
       addLog(`Manual Plot #${nextId} successfully tokenized and recorded!`, 'success', regTx);
       setIsManualDrawing(false);
@@ -418,7 +442,6 @@ export const RegistrarPage: React.FC = () => {
     setTamperedPlotId(target.id);
     setOriginalPolygon([...target.polygon]);
 
-    // Shift coordinates slightly
     const tampered: [number, number][] = target.polygon.map(([lat, lng]) => [
       lat + 0.0003,
       lng + 0.0003,
@@ -448,11 +471,16 @@ export const RegistrarPage: React.FC = () => {
 
   // 7. Reset Demo Data
   const handleConfirmReset = async () => {
+    setIsLoopRunning(false);
+    inFlightDripsRef.current.clear();
+    setTamperedPlotId(null);
+    setOriginalPolygon(null);
     addLog('Resetting all demo data across collections...', 'info');
     await resetDemoData();
     setShowResetConfirm(false);
     addLog('Demo collections reset! 12 fresh cadastre plots re-seeded.', 'success');
-    scanSalesAndDisputes();
+    await refreshRegistrarState();
+    await scanSalesAndDisputes();
   };
 
   return (
@@ -634,6 +662,7 @@ export const RegistrarPage: React.FC = () => {
                 <LeafletMap
                   isDrawing={true}
                   onPolygonDrawn={(pts) => setManualPolygon(pts)}
+                  onDrawingReset={() => setManualPolygon([])}
                   heightClass="h-64"
                 />
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, Maximize2, Crosshair } from 'lucide-react';
+import { Layers, Crosshair } from 'lucide-react';
 import { MAP_CENTER, MAP_DEFAULT_ZOOM } from '../config';
 import type { PlotDoc, PlotStatus } from '../types';
 
@@ -11,6 +11,7 @@ interface LeafletMapProps {
   highlightPolygon?: [number, number][];
   isDrawing?: boolean;
   onPolygonDrawn?: (points: [number, number][]) => void;
+  onDrawingReset?: () => void;
   onPlotClick?: (plotId: number) => void;
   heightClass?: string;
   interactive?: boolean;
@@ -24,6 +25,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   highlightPolygon,
   isDrawing = false,
   onPolygonDrawn,
+  onDrawingReset,
   onPlotClick,
   heightClass = 'h-96',
   interactive = true,
@@ -41,9 +43,15 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     drawGroup: null,
   });
 
+  const onPolygonDrawnRef = useRef(onPolygonDrawn);
+  const onPlotClickRef = useRef(onPlotClick);
+  onPolygonDrawnRef.current = onPolygonDrawn;
+  onPlotClickRef.current = onPlotClick;
+
   const [tileMode, setTileMode] = useState<'satellite' | 'street'>('satellite');
   const drawnPointsRef = useRef<[number, number][]>([]);
   const [drawnCount, setDrawnCount] = useState(0);
+  const lastFitKeyRef = useRef<string>('');
 
   // Initialize Map
   useEffect(() => {
@@ -57,7 +65,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     });
     mapRef.current = map;
 
-    // Default satellite layer (Google Hybrid Satellite)
     const satTile = L.tileLayer(
       'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
       { maxZoom: 21, maxNativeZoom: 19 }
@@ -71,7 +78,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     const drawGroup = L.featureGroup().addTo(map);
     layersRef.current.drawGroup = drawGroup;
 
-    // Size invalidation after CSS animation finishes
     const timer1 = setTimeout(() => map.invalidateSize({ pan: false }), 200);
     const timer2 = setTimeout(() => map.invalidateSize({ pan: false }), 600);
 
@@ -119,54 +125,58 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     const map = mapRef.current;
     if (!map) return;
 
+    const container = map.getContainer();
+    container.style.cursor = isDrawing ? 'crosshair' : '';
+
     const handleClick = (e: L.LeafletMouseEvent) => {
       if (!isDrawing) return;
+      if (drawnPointsRef.current.length >= 4) return;
+
       const pt: [number, number] = [e.latlng.lat, e.latlng.lng];
       const next = [...drawnPointsRef.current, pt];
       drawnPointsRef.current = next;
       setDrawnCount(next.length);
 
-      // Render marker on click
-      if (layersRef.current.drawGroup) {
-        const marker = L.circleMarker([pt[0], pt[1]], {
-          radius: 6,
-          fillColor: '#10b981',
-          color: '#ffffff',
-          weight: 2,
-          fillOpacity: 0.9,
+      const drawGroup = layersRef.current.drawGroup;
+      if (drawGroup) {
+        drawGroup.clearLayers();
+        next.forEach(([lat, lng]) => {
+          const marker = L.circleMarker([lat, lng], {
+            radius: 6,
+            fillColor: '#10b981',
+            color: '#ffffff',
+            weight: 2,
+            fillOpacity: 0.9,
+          });
+          drawGroup.addLayer(marker);
         });
-        layersRef.current.drawGroup.addLayer(marker);
 
         if (next.length >= 3) {
-          // Draw temporary polygon
           const poly = L.polygon(next, {
             color: '#10b981',
             fillColor: '#10b981',
             fillOpacity: 0.25,
             weight: 2,
-            dashArray: '4,4',
+            dashArray: next.length === 4 ? undefined : '4,4',
           });
-          layersRef.current.drawGroup.addLayer(poly);
+          drawGroup.addLayer(poly);
         }
       }
 
-      if (next.length === 4) {
-        if (onPolygonDrawn) {
-          onPolygonDrawn(next);
-        }
+      if (next.length === 4 && onPolygonDrawnRef.current) {
+        onPolygonDrawnRef.current(next);
       }
     };
 
     if (isDrawing) {
       map.on('click', handleClick);
-    } else {
-      map.off('click', handleClick);
     }
 
     return () => {
+      container.style.cursor = '';
       map.off('click', handleClick);
     };
-  }, [isDrawing, onPolygonDrawn]);
+  }, [isDrawing]);
 
   // Clear drawing on exit
   useEffect(() => {
@@ -185,20 +195,19 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
     group.clearLayers();
 
-    // 1. If explicit highlight polygon is provided (e.g. single plot page)
+    // 1. Single highlighted polygon (PlotPage)
     if (highlightPolygon && highlightPolygon.length >= 3) {
       const status = selectedPlotId ? plotStatuses[selectedPlotId] || 'clear' : 'clear';
       const color =
         status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#f59e0b' : '#10b981';
 
       const poly = L.polygon(highlightPolygon, {
-        color: color,
+        color,
         weight: 3.5,
         fillColor: color,
         fillOpacity: 0.35,
       });
 
-      // Add vertex dots
       highlightPolygon.forEach(([lat, lng], i) => {
         const dot = L.circleMarker([lat, lng], {
           radius: 5,
@@ -215,12 +224,16 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
       group.addLayer(poly);
 
-      try {
-        const bounds = poly.getBounds();
-        if (bounds.isValid()) {
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
-        }
-      } catch (e) {}
+      const fitKey = `single:${selectedPlotId || ''}:${JSON.stringify(highlightPolygon)}`;
+      if (lastFitKeyRef.current !== fitKey) {
+        lastFitKeyRef.current = fitKey;
+        try {
+          const bounds = poly.getBounds();
+          if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+          }
+        } catch {}
+      }
       return;
     }
 
@@ -237,10 +250,10 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
           status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#f59e0b' : '#10b981';
 
         const poly = L.polygon(p.polygon, {
-          color: isSelected ? '#ffffff' : color,
-          weight: isSelected ? 3.5 : isPulsing ? 3.5 : 2,
+          color: isSelected || isPulsing ? '#ffffff' : color,
+          weight: isSelected || isPulsing ? 3.5 : 2,
           fillColor: color,
-          fillOpacity: isSelected ? 0.5 : 0.28,
+          fillOpacity: isSelected ? 0.55 : isPulsing ? 0.45 : 0.28,
         });
 
         const statusLabel =
@@ -261,27 +274,42 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
         if (interactive) {
           poly.on('click', () => {
-            if (onPlotClick) {
-              onPlotClick(p.id);
-            }
+            onPlotClickRef.current?.(p.id);
           });
         }
 
         group.addLayer(poly);
+        if (isPulsing) {
+          poly.bringToFront();
+        }
       });
 
-      try {
-        const bounds = group.getBounds();
-        if (bounds.isValid() && (!selectedPlotId || !highlightPolygon)) {
-          map.fitBounds(bounds, { padding: [30, 30] });
-        }
-      } catch (e) {}
+      const fitKey = `multi:${plots.map((p) => p.id).join(',')}`;
+      if (lastFitKeyRef.current !== fitKey) {
+        lastFitKeyRef.current = fitKey;
+        try {
+          const bounds = group.getBounds();
+          if (bounds.isValid() && (!selectedPlotId || !highlightPolygon)) {
+            map.fitBounds(bounds, { padding: [30, 30] });
+          }
+        } catch {}
+      }
     }
-  }, [plots, plotStatuses, selectedPlotId, highlightPolygon, pulsePlotId, interactive, onPlotClick]);
+  }, [plots, plotStatuses, selectedPlotId, highlightPolygon, pulsePlotId, interactive]);
 
   const recenter = () => {
     const map = mapRef.current;
     if (!map) return;
+    const group = layersRef.current.polygonsGroup;
+    if (group) {
+      try {
+        const bounds = group.getBounds();
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 18 });
+          return;
+        }
+      } catch {}
+    }
     map.setView(MAP_CENTER, MAP_DEFAULT_ZOOM);
   };
 
@@ -315,7 +343,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-slate-900/95 border border-emerald-500/50 backdrop-blur-md px-4 py-2 rounded-xl shadow-2xl text-xs text-slate-900 dark:text-white flex items-center space-x-3">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
           <span>
-            Surveying: Click 4 corners on the satellite map ({drawnCount}/4 vertices placed)
+            {drawnCount < 4
+              ? `Surveying: Click 4 corners on the map (${drawnCount}/4 vertices placed)`
+              : '4 vertices captured! Complete details below or reset.'}
           </span>
           {drawnCount > 0 && (
             <button
@@ -323,6 +353,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
                 drawnPointsRef.current = [];
                 setDrawnCount(0);
                 layersRef.current.drawGroup?.clearLayers();
+                onDrawingReset?.();
               }}
               className="text-xs text-red-600 dark:text-red-400 hover:underline font-mono ml-2"
             >
