@@ -1,26 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { parseEther } from 'viem';
 import {
-  Wallet,
   Coins,
-  Send,
   AlertOctagon,
   XCircle,
   ShieldAlert,
-  ArrowUpRight,
   ExternalLink,
   Check,
   Copy,
   Clock,
-  FileText,
   Upload,
+  Eye,
+  X,
 } from 'lucide-react';
 import { MONAD_TESTNET } from '../config';
 import type {
   PlotDoc,
   WalletDoc,
-  DisputeDoc,
-  DocumentDoc,
   OnChainPlot,
   OnChainSale,
   Address,
@@ -54,7 +50,6 @@ import {
   subscribeChainUpdates,
 } from '../services/blockchain';
 import { NFTCard } from '../components/NFTCard';
-import { DocumentViewerModal } from '../components/DocumentViewerModal';
 
 export const MePage: React.FC = () => {
   const [burner, setBurner] = useState<{ account: any; privateKey: `0x${string}` } | null>(null);
@@ -69,7 +64,6 @@ export const MePage: React.FC = () => {
   const [myPlots, setMyPlots] = useState<Array<{ doc: PlotDoc; onChain: OnChainPlot; sale: OnChainSale }>>([]);
   const [incomingOffers, setIncomingOffers] = useState<Array<{ plotId: number; doc: PlotDoc; sale: OnChainSale }>>([]);
 
-  // Modals & In-flight actions
   const [isTxPending, setIsTxPending] = useState(false);
   const [txNotice, setTxNotice] = useState<{ type: 'success' | 'error' | 'blocked'; msg: string; txHash?: string } | null>(null);
 
@@ -78,18 +72,17 @@ export const MePage: React.FC = () => {
   const [sellBuyerAddr, setSellBuyerAddr] = useState<string>('');
   const [sellPriceMon, setSellPriceMon] = useState<string>('0.01');
   const [customSaleDoc, setCustomSaleDoc] = useState<{ name: string; mime: string; bytes?: Uint8Array } | null>(null);
+  const [showAgreementPreview, setShowAgreementPreview] = useState(false);
 
   // Dispute Modal State
   const [disputeModalPlotId, setDisputeModalPlotId] = useState<number | null>(null);
   const [disputeReason, setDisputeReason] = useState<string>('');
 
-  // Init burner wallet
   useEffect(() => {
     const w = getOrCreateBurnerWallet();
     setBurner(w);
   }, []);
 
-  // Subscribe DB
   useEffect(() => {
     const unsubWallets = subscribeWallets((map) => {
       setAllWallets(map);
@@ -102,7 +95,18 @@ export const MePage: React.FC = () => {
     };
   }, []);
 
-  // Update wallet doc & balance
+  useEffect(() => {
+    if (!sellModalPlot && !disputeModalPlotId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSellModalPlot(null);
+        setDisputeModalPlotId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sellModalPlot, disputeModalPlotId]);
+
   const refreshBalance = async () => {
     if (!burner) return;
     const addr = burner.account.address as Address;
@@ -133,7 +137,6 @@ export const MePage: React.FC = () => {
     refreshBalance();
   }, [burner, walletsLoaded, allWallets]);
 
-  // Find plots I own and incoming offers
   const refreshPlotsState = async () => {
     if (!burner || plots.length === 0) return;
     const myAddr = burner.account.address.toLowerCase();
@@ -190,20 +193,15 @@ export const MePage: React.FC = () => {
     setIsEditingNick(false);
   };
 
-  // 1. Propose Sale Flow with Document Generation
   const handleOpenSellModal = (plotId: number, surveyNo: string) => {
     setSellModalPlot({ plotId, surveyNo });
-    // pick first available other wallet as suggested buyer
     const otherWallets = Object.values(allWallets).filter(
       (w) => w.address.toLowerCase() !== burner?.account.address.toLowerCase()
     );
-    if (otherWallets.length > 0) {
-      setSellBuyerAddr(otherWallets[0].address);
-    } else {
-      setSellBuyerAddr('');
-    }
+    setSellBuyerAddr(otherWallets.length > 0 ? otherWallets[0].address : '');
     setSellPriceMon('0.01');
     setCustomSaleDoc(null);
+    setShowAgreementPreview(false);
   };
 
   const uint8ToBase64 = (bytes: Uint8Array): string => {
@@ -215,8 +213,31 @@ export const MePage: React.FC = () => {
     return btoa(binary);
   };
 
+  const getDraftAgreementPreview = () => {
+    if (!burner || !sellModalPlot) return '';
+    const sellerNick = nickname || shortAddress(burner.account.address);
+    const trimmedBuyer = sellBuyerAddr.trim() || '0x0000000000000000000000000000000000000000';
+    const buyerDoc = allWallets[trimmedBuyer.toLowerCase()];
+    const buyerNick = buyerDoc ? buyerDoc.nick : shortAddress(trimmedBuyer);
+    return generateSaleAgreementText({
+      plotId: sellModalPlot.plotId,
+      surveyNo: sellModalPlot.surveyNo,
+      sellerNick,
+      sellerAddress: burner.account.address,
+      buyerNick,
+      buyerAddress: trimmedBuyer,
+      priceMon: sellPriceMon.trim() || '0.01',
+      date: new Date().toISOString().split('T')[0],
+    });
+  };
+
   const executeProposeSale = async () => {
-    if (!burner || !sellModalPlot || !sellBuyerAddr) return;
+    if (!burner || !sellModalPlot) return;
+    const trimmedBuyer = sellBuyerAddr.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(trimmedBuyer)) {
+      setTxNotice({ type: 'error', msg: 'Enter a valid 42-character buyer address starting with 0x.' });
+      return;
+    }
 
     const trimmedPrice = sellPriceMon.trim();
     const numPrice = Number(trimmedPrice);
@@ -231,8 +252,8 @@ export const MePage: React.FC = () => {
     try {
       const priceWei = parseEther(trimmedPrice);
       const sellerNick = nickname || shortAddress(burner.account.address);
-      const buyerDoc = allWallets[sellBuyerAddr.toLowerCase()];
-      const buyerNick = buyerDoc ? buyerDoc.nick : shortAddress(sellBuyerAddr);
+      const buyerDoc = allWallets[trimmedBuyer.toLowerCase()];
+      const buyerNick = buyerDoc ? buyerDoc.nick : shortAddress(trimmedBuyer);
 
       let docText = '';
       let docHash: Hash;
@@ -254,7 +275,7 @@ export const MePage: React.FC = () => {
           sellerNick,
           sellerAddress: burner.account.address,
           buyerNick,
-          buyerAddress: sellBuyerAddr,
+          buyerAddress: trimmedBuyer,
           priceMon: trimmedPrice,
           date: new Date().toISOString(),
         });
@@ -277,14 +298,14 @@ export const MePage: React.FC = () => {
 
       const txHash = await callProposeSale(burner.privateKey, {
         plotId: sellModalPlot.plotId,
-        buyer: sellBuyerAddr as Address,
+        buyer: trimmedBuyer as Address,
         price: priceWei,
         saleDocHash: docHash,
       });
 
       setTxNotice({
         type: 'success',
-        msg: `Sale agreement proposed on-chain! Linked to document hash ${shortHash(docHash)}.`,
+        msg: `Sale agreement proposed on-chain · Document hash ${shortHash(docHash)}.`,
         txHash,
       });
       setSellModalPlot(null);
@@ -297,14 +318,12 @@ export const MePage: React.FC = () => {
     }
   };
 
-  // 2. Double-Sale Challenge: Try to sell again for a different buyer to demonstrate SaleActive error
   const handleDoubleSaleChallenge = async (plotId: number, surveyNo: string) => {
     if (!burner) return;
     setIsTxPending(true);
     setTxNotice(null);
 
     try {
-      // Pick another buyer
       const mockAltBuyer = '0x9999999999999999999999999999999999999999' as Address;
       const docText = generateSaleAgreementText({
         plotId,
@@ -318,7 +337,6 @@ export const MePage: React.FC = () => {
       });
       const docHash = computeDocumentHash(docText);
 
-      // Attempt to call proposeSale second time
       await callProposeSale(burner.privateKey, {
         plotId,
         buyer: mockAltBuyer,
@@ -326,14 +344,12 @@ export const MePage: React.FC = () => {
         saleDocHash: docHash,
       });
 
-      // If it unexpectedly didn't revert
       setTxNotice({
         type: 'success',
-        msg: 'Transaction passed (Unexpected for double sale).',
+        msg: 'Transaction passed unexpectedly.',
       });
     } catch (err: any) {
       const friendlyMsg = formatContractError(err);
-      // Log blocked attempt to blocked/
       await saveBlocked({
         plotId,
         by: burner.account.address,
@@ -343,14 +359,13 @@ export const MePage: React.FC = () => {
 
       setTxNotice({
         type: 'blocked',
-        msg: `DOUBLE-SALE BLOCKED BY MONAD: ${friendlyMsg}`,
+        msg: `Double-sale blocked by contract: ${friendlyMsg}`,
       });
     } finally {
       setIsTxPending(false);
     }
   };
 
-  // 3. Pay for Plot (Incoming Offer)
   const handlePayForPlot = async (plotId: number, price: bigint) => {
     if (!burner) return;
     setIsTxPending(true);
@@ -363,7 +378,7 @@ export const MePage: React.FC = () => {
       });
       setTxNotice({
         type: 'success',
-        msg: 'Escrow payment funded! Awaiting Registrar witness approval to finalize deed.',
+        msg: 'Escrow deposit funded. Awaiting Registrar witness approval to finalize deed.',
         txHash,
       });
       await refreshBalance();
@@ -376,7 +391,6 @@ export const MePage: React.FC = () => {
     }
   };
 
-  // 4. Cancel Sale
   const handleCancelSale = async (plotId: number) => {
     if (!burner) return;
     setIsTxPending(true);
@@ -386,7 +400,7 @@ export const MePage: React.FC = () => {
       const txHash = await callCancelSale(burner.privateKey, plotId);
       setTxNotice({
         type: 'success',
-        msg: 'Pending sale cancelled successfully.',
+        msg: 'Pending sale cancelled cleanly.',
         txHash,
       });
       await refreshBalance();
@@ -399,7 +413,6 @@ export const MePage: React.FC = () => {
     }
   };
 
-  // 5. Raise Dispute
   const executeRaiseDispute = async () => {
     if (!burner || !disputeModalPlotId || !disputeReason.trim()) return;
     setIsTxPending(true);
@@ -418,7 +431,7 @@ export const MePage: React.FC = () => {
 
       setTxNotice({
         type: 'success',
-        msg: 'Dispute raised! Plot is now cryptographically frozen on-chain.',
+        msg: 'Dispute recorded. Parcel is now frozen on-chain until resolved by Registrar.',
         txHash,
       });
       setDisputeModalPlotId(null);
@@ -433,53 +446,57 @@ export const MePage: React.FC = () => {
   };
 
   const isDripped = burner && allWallets[burner.account.address.toLowerCase()]?.dripped;
+  const otherWalletsList = Object.values(allWallets).filter(
+    (w) => w.address.toLowerCase() !== burner?.account.address.toLowerCase()
+  );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Trader Profile Header Card */}
-      <div className="bg-white dark:bg-gradient-to-r dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-md dark:shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-        <div className="flex items-center space-x-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-xl font-mono shadow-inner">
+    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {/* Flat 2-Zone Trader Ledger Header */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
+        {/* Identity Zone */}
+        <div className="p-5 flex items-center gap-4 flex-1">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-lg font-mono shrink-0">
             {nickname.slice(0, 2).toUpperCase() || 'TR'}
           </div>
 
-          <div>
-            <div className="flex items-center space-x-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               {isEditingNick ? (
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center gap-2">
                   <input
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-bold"
-                    placeholder="Enter nickname"
+                    className="bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-semibold"
+                    placeholder="Trader alias"
                   />
                   <button
                     onClick={handleSaveNickname}
-                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold"
+                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold"
                   >
                     Save
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center space-x-2">
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{nickname || 'Trader'}</h2>
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white truncate">
+                    {nickname || 'Trader'}
+                  </h1>
                   <button
                     onClick={() => setIsEditingNick(true)}
                     className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline font-medium"
                   >
-                    Edit
+                    Rename
                   </button>
                 </div>
               )}
-
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                Burner Wallet
-              </span>
+              <span className="text-xs text-slate-400 dark:text-slate-600">·</span>
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Burner Signer</span>
             </div>
 
-            <div className="flex items-center space-x-2 mt-1">
-              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2 mt-1">
+              <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
                 {shortAddress(burner?.account.address)}
               </span>
               <button
@@ -491,8 +508,9 @@ export const MePage: React.FC = () => {
                     }).catch(() => {});
                   }
                 }}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                className="text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
                 title="Copy full address"
+                aria-label="Copy wallet address"
               >
                 {copiedAddr ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
@@ -500,45 +518,56 @@ export const MePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Monad Balance */}
-        <div className="bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 flex items-center justify-between sm:justify-start sm:space-x-4 min-w-[220px]">
+        {/* Balance & Portfolio Summary Zone */}
+        <div className="p-5 flex items-center justify-between md:justify-end gap-6 md:min-w-[340px]">
           <div>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block font-semibold">
-              Native Monad Balance
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold block">
+              Native Balance
             </span>
-            <div className="flex items-baseline space-x-1 mt-0.5">
-              <span className="text-2xl font-black text-slate-900 dark:text-white font-mono">{formatMon(balance)}</span>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+                {formatMon(balance)}
+              </span>
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">MON</span>
             </div>
+            {!isDripped && balance === 0n && (
+              <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                <Clock className="w-3 h-3 animate-spin" />
+                <span>Awaiting starter MON drip</span>
+              </div>
+            )}
           </div>
 
-          {!isDripped && balance === 0n && (
-            <div className="flex items-center space-x-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
-              <Clock className="w-3.5 h-3.5 animate-spin" />
-              <span>Waiting for starter MON...</span>
-            </div>
-          )}
+          <div className="text-right border-l border-slate-200 dark:border-slate-800 pl-6">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold block">
+              Portfolio
+            </span>
+            <span className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+              {myPlots.length} Plot{myPlots.length === 1 ? '' : 's'}
+            </span>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              {incomingOffers.length} Pending Offer{incomingOffers.length === 1 ? '' : 's'}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Action / Error Banner */}
+      {/* Transaction / Contract Guard Notice */}
       {txNotice && (
         <div
           className={`p-4 rounded-xl border flex items-start justify-between gap-3 ${
             txNotice.type === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-500/60 text-emerald-900 dark:text-emerald-200'
-              : txNotice.type === 'blocked'
-              ? 'bg-red-50 dark:bg-red-950/90 border-red-300 dark:border-red-500 text-red-900 dark:text-red-200 animate-pulse'
-              : 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-500/60 text-red-900 dark:text-red-200'
+              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+              : 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-700 text-red-900 dark:text-red-200'
           }`}
         >
-          <div className="flex items-start space-x-3">
+          <div className="flex items-start gap-3">
             {txNotice.type === 'success' ? (
-              <Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+              <Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             ) : txNotice.type === 'blocked' ? (
-              <AlertOctagon className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+              <AlertOctagon className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             ) : (
-              <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+              <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             )}
             <div>
               <p className="text-sm font-semibold">{txNotice.msg}</p>
@@ -547,7 +576,7 @@ export const MePage: React.FC = () => {
                   href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${txNotice.txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-emerald-700 dark:text-emerald-400 underline font-mono mt-1 inline-flex items-center space-x-1"
+                  className="text-xs text-emerald-700 dark:text-emerald-400 underline font-mono mt-1 inline-flex items-center gap-1"
                 >
                   <span>View on MonadVision</span>
                   <ExternalLink className="w-3 h-3" />
@@ -557,61 +586,63 @@ export const MePage: React.FC = () => {
           </div>
           <button
             onClick={() => setTxNotice(null)}
-            className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            className="text-slate-500 hover:text-slate-900 dark:hover:text-white p-1"
+            aria-label="Dismiss alert"
           >
-            ×
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Incoming Offers (Escrow Payments Required) */}
+      {/* Incoming Purchase Offers */}
       {incomingOffers.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/30 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
-          <div className="flex items-center space-x-2">
-            <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-500/40 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-950/20 flex items-center gap-2">
+            <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
               Incoming Land Purchase Offers ({incomingOffers.length})
-            </h3>
+            </h2>
           </div>
 
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {incomingOffers.map((item) => {
               const alreadyPaid = item.sale.paid;
 
               return (
                 <div
                   key={item.plotId}
-                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900 dark:text-white text-sm">
                         Plot #{item.plotId} · Survey {item.doc.surveyNo}
                       </span>
-                      <span className="text-xs text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 rounded font-mono">
+                      <span className="text-slate-300 dark:text-slate-700">·</span>
+                      <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
                         {formatMon(item.sale.price)} MON
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {alreadyPaid
-                        ? 'Deposit received in escrow vault. Awaiting Registrar witness approval.'
-                        : 'Sale agreement signed. Deposit exact MON into contract vault to secure deed.'}
+                        ? 'Escrow deposit confirmed. Awaiting Registrar witness signature to finalize transfer.'
+                        : 'Sale deed proposed. Deposit exact MON into contract escrow to lock purchase.'}
                     </p>
                   </div>
 
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <a
                       href={`#/plot/${item.plotId}`}
-                      className="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded-xl text-xs font-semibold"
+                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium whitespace-nowrap"
                     >
-                      View Plot
+                      Inspect Plot
                     </a>
 
                     {!alreadyPaid && (
                       <button
                         onClick={() => handlePayForPlot(item.plotId, item.sale.price)}
                         disabled={isTxPending}
-                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-extrabold transition disabled:opacity-50 flex items-center space-x-1.5"
+                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Coins className="w-3.5 h-3.5" />
                         <span>Pay {formatMon(item.sale.price)} MON</span>
@@ -625,27 +656,27 @@ export const MePage: React.FC = () => {
         </div>
       )}
 
-      {/* "My Plots" Section */}
+      {/* Owned Plots Section */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
             My Registered Land Tokens ({myPlots.length})
-          </h3>
+          </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            Cryptographically verified ERC-721 cadastre deeds
+            ERC-721 title deeds anchored on Monad Testnet
           </span>
         </div>
 
         {myPlots.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3 shadow-sm">
-            <ShieldAlert className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
-            <h4 className="text-base font-bold text-slate-700 dark:text-slate-300">No plots assigned yet</h4>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              If the Registrar station is running, your burner wallet will automatically receive 0.3 MON starter funds and an auto-assigned parcel from the cadastre grid.
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2.5">
+            <ShieldAlert className="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto" />
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300">No Plots Assigned Yet</h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+              When the Registrar station is active, new burner wallets receive 0.3 MON starter funds and an initial cadastre plot assignment.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {myPlots.map(({ doc, onChain, sale }) => {
               const isFrozen = onChain.frozen;
               const hasActiveSale = sale.active;
@@ -653,9 +684,8 @@ export const MePage: React.FC = () => {
               return (
                 <div
                   key={doc.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 shadow-md dark:shadow-xl space-y-4 flex flex-col justify-between"
+                  className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-4 space-y-3.5 flex flex-col justify-between transition"
                 >
-                  {/* Small NFT Card Top */}
                   <NFTCard
                     plotId={doc.id}
                     surveyNo={onChain.surveyNo || doc.surveyNo}
@@ -666,30 +696,24 @@ export const MePage: React.FC = () => {
                     compact={true}
                   />
 
-                  {/* Status Indicator */}
-                  <div className="text-xs flex items-center justify-between pt-1">
-                    <span className="text-slate-500 dark:text-slate-400">Status:</span>
+                  <div className="text-xs flex items-center justify-between border-y border-slate-100 dark:border-slate-800 py-2">
+                    <span className="text-slate-500 dark:text-slate-400">Status</span>
                     {isFrozen ? (
-                      <span className="text-red-700 dark:text-red-400 font-bold bg-red-50 dark:bg-red-950/60 px-2 py-0.5 rounded border border-red-200 dark:border-red-800">
-                        Disputed · Frozen
-                      </span>
+                      <span className="text-red-700 dark:text-red-400 font-semibold">Disputed · Frozen</span>
                     ) : hasActiveSale ? (
-                      <span className="text-amber-800 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-                        Sale Active ({formatMon(sale.price)} MON) {sale.paid ? '· Escrow Paid' : ''}
+                      <span className="text-amber-700 dark:text-amber-400 font-semibold tabular-nums">
+                        Sale Active · {formatMon(sale.price)} MON {sale.paid ? '(Paid)' : ''}
                       </span>
                     ) : (
-                      <span className="text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                        Clear Title
-                      </span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Clear Title</span>
                     )}
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+                  <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-2">
                       <a
                         href={`#/plot/${doc.id}`}
-                        className="py-2 text-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition"
+                        className="py-2 text-center bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium transition whitespace-nowrap"
                       >
                         Inspect Deed
                       </a>
@@ -698,7 +722,7 @@ export const MePage: React.FC = () => {
                         <button
                           onClick={() => handleOpenSellModal(doc.id, doc.surveyNo)}
                           disabled={isTxPending}
-                          className="py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+                          className="py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap"
                         >
                           Propose Sale
                         </button>
@@ -706,34 +730,32 @@ export const MePage: React.FC = () => {
                         <button
                           onClick={() => handleCancelSale(doc.id)}
                           disabled={isTxPending}
-                          className="py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition disabled:opacity-50"
+                          className="py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap"
                         >
                           Cancel Sale
                         </button>
                       ) : null}
                     </div>
 
-                    {/* Hackathon Demo: Double-Sale Challenge Button */}
                     {hasActiveSale && !isFrozen && (
                       <button
                         onClick={() => handleDoubleSaleChallenge(doc.id, doc.surveyNo)}
                         disabled={isTxPending}
-                        className="w-full py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-500/40 text-red-700 dark:text-red-300 rounded-xl text-xs font-extrabold transition flex items-center justify-center space-x-1.5"
-                        title="Intentionally trigger contract SaleActive revert"
+                        className="w-full py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/50 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                        title="Demonstrate smart-contract SaleActive guard"
                       >
-                        <AlertOctagon className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
-                        <span>Try to sell again (Double-Sale Challenge)</span>
+                        <AlertOctagon className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                        <span>Double-Sale Guard Test</span>
                       </button>
                     )}
 
-                    {/* Dispute button */}
                     {!isFrozen && (
                       <button
                         onClick={() => {
                           setDisputeModalPlotId(doc.id);
                           setDisputeReason('Boundary peg encroachment by adjacent property owner.');
                         }}
-                        className="w-full py-1.5 text-slate-500 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-medium transition text-center"
+                        className="w-full py-1 text-slate-500 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-medium transition text-center"
                       >
                         Raise Title Dispute
                       </button>
@@ -746,108 +768,144 @@ export const MePage: React.FC = () => {
         )}
       </div>
 
-      {/* Sell Modal */}
+      {/* Propose Sale Modal */}
       {sellModalPlot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSellModalPlot(null);
+          }}
+        >
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full shadow-2xl text-slate-900 dark:text-slate-100 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
                 Propose Sale Agreement · Survey {sellModalPlot.surveyNo}
               </h3>
               <button
                 onClick={() => setSellModalPlot(null)}
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-lg"
+                aria-label="Close modal"
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">Select Buyer</label>
-                <select
-                  value={sellBuyerAddr}
-                  onChange={(e) => setSellBuyerAddr(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="">-- Choose Buyer --</option>
-                  {Object.values(allWallets)
-                    .filter((w) => w.address.toLowerCase() !== burner?.account.address.toLowerCase())
-                    .map((w) => (
+                <label className="block text-slate-600 dark:text-slate-400 mb-1.5 font-medium">
+                  Buyer Address
+                </label>
+                {otherWalletsList.length > 0 && (
+                  <select
+                    value={otherWalletsList.some((w) => w.address === sellBuyerAddr) ? sellBuyerAddr : ''}
+                    onChange={(e) => {
+                      if (e.target.value) setSellBuyerAddr(e.target.value);
+                    }}
+                    className="w-full mb-2 bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="">Select registered trader or enter custom 0x below...</option>
+                    {otherWalletsList.map((w) => (
                       <option key={w.address} value={w.address}>
                         {w.nick} ({shortAddress(w.address)})
                       </option>
                     ))}
-                </select>
+                  </select>
+                )}
+                <input
+                  type="text"
+                  value={sellBuyerAddr}
+                  onChange={(e) => setSellBuyerAddr(e.target.value)}
+                  placeholder="0x... buyer wallet address"
+                  className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
+                />
               </div>
 
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">Agreed Escrow Price (MON)</label>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1.5 font-medium">
+                  Agreed Escrow Price (MON)
+                </label>
                 <input
                   type="text"
                   value={sellPriceMon}
                   onChange={(e) => setSellPriceMon(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-emerald-500"
                   placeholder="0.01"
                 />
               </div>
 
-              {/* Agreement Document Preview */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700 dark:text-slate-300">Title Conveyance Agreement</span>
-                  <label className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center space-x-1">
-                    <Upload className="w-3 h-3" />
-                    <span>Upload PDF/Custom Doc</span>
-                    <input
-                      type="file"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (file) {
-                          const buf = await file.arrayBuffer();
-                          setCustomSaleDoc({
-                            name: file.name,
-                            mime: file.type || 'application/octet-stream',
-                            bytes: new Uint8Array(buf),
-                          });
-                        }
-                      }}
-                    />
-                  </label>
+              <div className="p-3.5 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    Title Conveyance Agreement
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {!customSaleDoc && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAgreementPreview((v) => !v)}
+                        className="text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 inline-flex items-center gap-1 font-medium"
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>{showAgreementPreview ? 'Hide Draft' : 'Preview Draft'}</span>
+                      </button>
+                    )}
+                    <label className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer inline-flex items-center gap-1 font-medium">
+                      <Upload className="w-3 h-3" />
+                      <span>Upload Custom File</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) {
+                            const buf = await file.arrayBuffer();
+                            setCustomSaleDoc({
+                              name: file.name,
+                              mime: file.type || 'application/octet-stream',
+                              bytes: new Uint8Array(buf),
+                            });
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 {customSaleDoc ? (
                   <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
-                    <span className="truncate">Custom document attached: {customSaleDoc.name}</span>
+                    <span className="truncate">Attached: {customSaleDoc.name}</span>
                     <button
                       type="button"
                       onClick={() => setCustomSaleDoc(null)}
-                      className="text-red-600 dark:text-red-400 hover:underline ml-2 flex-shrink-0"
+                      className="text-red-600 dark:text-red-400 hover:underline ml-2 shrink-0"
                     >
                       Remove
                     </button>
                   </div>
+                ) : showAgreementPreview ? (
+                  <pre className="p-2.5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-40 overflow-y-auto">
+                    {getDraftAgreementPreview()}
+                  </pre>
                 ) : (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-pre-line leading-relaxed">
-                    Auto-generated legal conveyance deed will be hashed with Keccak-256 and committed on-chain as saleDocHash.
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono leading-relaxed">
+                    Generates standardized conveyance contract, hashes with Keccak-256, and anchors digest as saleDocHash.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end space-x-2">
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0d1322] flex justify-end gap-2">
               <button
                 onClick={() => setSellModalPlot(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold"
+                className="px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={executeProposeSale}
-                disabled={isTxPending || !sellBuyerAddr}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+                disabled={isTxPending || !sellBuyerAddr.trim()}
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
               >
                 {isTxPending ? 'Signing on Monad...' : 'Sign & Propose Sale'}
               </button>
@@ -858,41 +916,59 @@ export const MePage: React.FC = () => {
 
       {/* Dispute Modal */}
       {disputeModalPlotId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4">
-            <div className="flex items-center space-x-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <ShieldAlert className="w-5 h-5 text-red-600 dark:text-red-400" />
-              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                Raise Dispute on Plot #{disputeModalPlotId}
-              </h3>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Raising a dispute writes an immutable reason hash to Monad and freezes the plot, blocking all title transfers until resolved by the Registrar witness.
-            </p>
-
-            <div>
-              <label className="block text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">Dispute Reason</label>
-              <textarea
-                value={disputeReason}
-                onChange={(e) => setDisputeReason(e.target.value)}
-                rows={3}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
-                placeholder="Describe reason for dispute..."
-              />
-            </div>
-
-            <div className="flex justify-end space-x-2 pt-2">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDisputeModalPlotId(null);
+          }}
+        >
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl max-w-md w-full shadow-2xl text-slate-900 dark:text-slate-100 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400" />
+                <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                  Raise Dispute on Plot #{disputeModalPlotId}
+                </h3>
+              </div>
               <button
                 onClick={() => setDisputeModalPlotId(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold"
+                className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-lg"
+                aria-label="Close dispute modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                Writes an immutable reason hash to Monad and freezes the parcel until resolved by the Registrar witness.
+              </p>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1.5 font-medium">
+                  Dispute Reason
+                </label>
+                <textarea
+                  value={disputeReason}
+                  onChange={(e) => setDisputeReason(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  placeholder="Describe basis for boundary or title dispute..."
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0d1322] flex justify-end gap-2">
+              <button
+                onClick={() => setDisputeModalPlotId(null)}
+                className="px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={executeRaiseDispute}
                 disabled={isTxPending || !disputeReason.trim()}
-                className="px-5 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+                className="px-4 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
               >
                 {isTxPending ? 'Freezing Plot...' : 'Confirm & Freeze Plot'}
               </button>

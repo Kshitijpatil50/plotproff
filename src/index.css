@@ -5,11 +5,29 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
-  
+
+  h1, h2, h3, .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
   }
+
+  button, a, input, select, textarea {
+    &:focus-visible {
+      outline: 2px solid #10b981;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Fix Leaflet tile rendering with Tailwind CSS v4 */
@@ -27,28 +45,12 @@
   font-family: inherit;
 }
 
-/* Sonar radar beacon for live status updates on stage / screen */
-@keyframes sonar-wave {
-  0% {
-    transform: scale(0.8);
-    opacity: 0.9;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.sonar-beacon-green {
-  animation: sonar-wave 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-.sonar-beacon-amber {
-  animation: sonar-wave 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-.sonar-beacon-red {
-  animation: sonar-wave 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 /* Print title certificate stylesheet */
@@ -59,11 +61,11 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  
+
   header, nav, .no-print, button, .print-hidden {
     display: none !important;
   }
-  
+
   .print-only {
     display: block !important;
   }

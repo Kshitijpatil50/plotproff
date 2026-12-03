@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, Crosshair } from 'lucide-react';
+import { Layers, Crosshair, Plus, Minus } from 'lucide-react';
 import { MAP_CENTER, MAP_DEFAULT_ZOOM } from '../config';
 import type { PlotDoc, PlotStatus } from '../types';
 
@@ -53,7 +53,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   const [drawnCount, setDrawnCount] = useState(0);
   const lastFitKeyRef = useRef<string>('');
 
-  // Initialize Map
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -95,7 +94,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     };
   }, []);
 
-  // Toggle Tiles
   const toggleTileMode = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -120,7 +118,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     }
   };
 
-  // Handle Drawing Mode Click
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -178,7 +175,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     };
   }, [isDrawing]);
 
-  // Clear drawing on exit
   useEffect(() => {
     if (!isDrawing) {
       drawnPointsRef.current = [];
@@ -187,7 +183,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     }
   }, [isDrawing]);
 
-  // Render Polygons (Cadastre Grid or Single Selected Plot)
   useEffect(() => {
     const map = mapRef.current;
     const group = layersRef.current.polygonsGroup;
@@ -195,7 +190,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
     group.clearLayers();
 
-    // 1. Single highlighted polygon (PlotPage)
     if (highlightPolygon && highlightPolygon.length >= 3) {
       const status = selectedPlotId ? plotStatuses[selectedPlotId] || 'clear' : 'clear';
       const color =
@@ -237,7 +231,6 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       return;
     }
 
-    // 2. Multi-plot cadastre display
     if (plots.length > 0) {
       plots.forEach((p) => {
         if (!p.polygon || p.polygon.length < 3) return;
@@ -314,38 +307,57 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   };
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-md dark:shadow-xl bg-slate-100 dark:bg-slate-950`}>
+    <div className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#070b14]`}>
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Floating Map Controls */}
-      <div className="absolute top-3 left-3 z-[400] flex items-center space-x-2">
+      {/* Top-Left Layer Mode Control */}
+      <div className="absolute top-3 left-3 z-[400] flex items-center">
         <button
           onClick={toggleTileMode}
-          className="bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 shadow-lg transition"
+          className="bg-white/95 dark:bg-[#111827]/95 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 backdrop-blur-md px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
           title="Toggle Satellite / Street Map"
         >
-          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{tileMode === 'satellite' ? 'Satellite 🛰️' : 'Street Map 🗺️'}</span>
+          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{tileMode === 'satellite' ? 'Satellite' : 'Street Map'}</span>
         </button>
       </div>
 
-      <div className="absolute top-3 right-3 z-[400] flex items-center space-x-2">
+      {/* Top-Right Zoom & Recenter Toolbar */}
+      <div className="absolute top-3 right-3 z-[400] inline-flex items-center bg-white/95 dark:bg-[#111827]/95 border border-slate-200 dark:border-slate-700 backdrop-blur-md rounded-lg shadow-sm divide-x divide-slate-200 dark:divide-slate-700 overflow-hidden">
+        <button
+          onClick={() => mapRef.current?.zoomIn()}
+          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          title="Zoom In"
+          aria-label="Zoom In"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+        <button
+          onClick={() => mapRef.current?.zoomOut()}
+          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          title="Zoom Out"
+          aria-label="Zoom Out"
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </button>
         <button
           onClick={recenter}
-          className="bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 backdrop-blur-md p-2 rounded-xl text-xs shadow-lg transition"
-          title="Recenter Map"
+          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          title="Fit Parcel Bounds"
+          aria-label="Fit Parcel Bounds"
         >
-          <Crosshair className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+          <Crosshair className="w-3.5 h-3.5" />
         </button>
       </div>
 
+      {/* Survey Vertex Capture Banner */}
       {isDrawing && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-slate-900/95 border border-emerald-500/50 backdrop-blur-md px-4 py-2 rounded-xl shadow-2xl text-xs text-slate-900 dark:text-white flex items-center space-x-3">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
-          <span>
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-[#111827]/95 border border-emerald-500/60 backdrop-blur-md px-3.5 py-2 rounded-lg shadow-lg text-xs text-slate-900 dark:text-slate-100 inline-flex items-center gap-2.5 max-w-[92%]">
+          <Crosshair className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span className="font-medium tabular-nums truncate">
             {drawnCount < 4
-              ? `Surveying: Click 4 corners on the map (${drawnCount}/4 vertices placed)`
-              : '4 vertices captured! Complete details below or reset.'}
+              ? `Survey Mode · Click 4 parcel corners on map (${drawnCount}/4)`
+              : '4 survey vertices captured · Complete registration form below'}
           </span>
           {drawnCount > 0 && (
             <button
@@ -355,7 +367,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
                 layersRef.current.drawGroup?.clearLayers();
                 onDrawingReset?.();
               }}
-              className="text-xs text-red-600 dark:text-red-400 hover:underline font-mono ml-2"
+              className="text-xs text-red-600 dark:text-red-400 hover:underline font-mono font-semibold shrink-0"
             >
               Reset
             </button>

@@ -6,9 +6,10 @@ import {
   ExternalLink,
   FileText,
   Filter,
-  CheckCircle,
   RefreshCw,
-  ArrowRight,
+  ArrowUpDown,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { MONAD_TESTNET } from '../config';
 import type { DeedRecord, PlotDoc, DocumentDoc, WalletDoc } from '../types';
@@ -29,12 +30,12 @@ export const LedgerPage: React.FC = () => {
   const [wallets, setWallets] = useState<Record<string, WalletDoc>>({});
   const [loading, setLoading] = useState(false);
 
-  // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPlotId, setFilterPlotId] = useState<string>('all');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activeModalDoc, setActiveModalDoc] = useState<DocumentDoc | null>(null);
 
-  // Load deeds
   const loadDeeds = async () => {
     setLoading(true);
     try {
@@ -65,12 +66,18 @@ export const LedgerPage: React.FC = () => {
   };
 
   const getPartyDisplay = (addr: string) => {
-    if (!addr || addr === ZERO_ADDRESS) return 'Cadastre Registrar';
+    if (!addr || addr.toLowerCase() === ZERO_ADDRESS.toLowerCase()) return 'Cadastre Registrar';
     const w = wallets[addr.toLowerCase()];
     return w ? `${w.nick} (${shortAddress(addr)})` : shortAddress(addr);
   };
 
-  // Open Document Modal
+  const handleCopyValue = (key: string, val: string) => {
+    navigator.clipboard?.writeText(val).then(() => {
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1500);
+    }).catch(() => {});
+  };
+
   const handleOpenDoc = async (docHash: string, plotId: number, isInitial: boolean) => {
     const docItem = await getDocument(docHash as any);
     if (docItem) {
@@ -90,38 +97,43 @@ export const LedgerPage: React.FC = () => {
     }
   };
 
-  // Filtered Deeds
-  const filteredDeeds = deeds.filter((d) => {
-    if (filterPlotId !== 'all' && Number(d.plotId) !== Number(filterPlotId)) {
-      return false;
-    }
+  const filteredDeeds = deeds
+    .filter((d) => {
+      if (filterPlotId !== 'all' && Number(d.plotId) !== Number(filterPlotId)) {
+        return false;
+      }
 
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    const deedNoStr = formatDeedNo(d.deedNo).toLowerCase();
-    const survey = getSurveyNo(d.plotId).toLowerCase();
-    const fromStr = getPartyDisplay(d.from).toLowerCase();
-    const toStr = getPartyDisplay(d.to).toLowerCase();
-    const docHashStr = d.documentHash.toLowerCase();
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      const deedNoStr = formatDeedNo(d.deedNo).toLowerCase();
+      const survey = getSurveyNo(d.plotId).toLowerCase();
+      const fromStr = getPartyDisplay(d.from).toLowerCase();
+      const toStr = getPartyDisplay(d.to).toLowerCase();
+      const docHashStr = d.documentHash.toLowerCase();
 
-    return (
-      deedNoStr.includes(q) ||
-      survey.includes(q) ||
-      fromStr.includes(q) ||
-      toStr.includes(q) ||
-      d.from.toLowerCase().includes(q) ||
-      d.to.toLowerCase().includes(q) ||
-      docHashStr.includes(q) ||
-      d.deedHash.toLowerCase().includes(q) ||
-      (d.transactionHash?.toLowerCase().includes(q) ?? false) ||
-      d.plotId.toString().includes(q)
-    );
-  });
+      return (
+        deedNoStr.includes(q) ||
+        survey.includes(q) ||
+        fromStr.includes(q) ||
+        toStr.includes(q) ||
+        d.from.toLowerCase().includes(q) ||
+        d.to.toLowerCase().includes(q) ||
+        docHashStr.includes(q) ||
+        d.deedHash.toLowerCase().includes(q) ||
+        (d.transactionHash?.toLowerCase().includes(q) ?? false) ||
+        d.plotId.toString().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const diff = Number(a.deedNo) - Number(b.deedNo);
+      return sortOrder === 'desc' ? -diff : diff;
+    });
 
-  // Calculate totals
   const totalVolumeWei = filteredDeeds.reduce((acc, d) => acc + d.price, 0n);
+  const uniquePlotCount = new Set(filteredDeeds.map((d) => Number(d.plotId))).size;
+  const initCount = filteredDeeds.filter((d) => d.from.toLowerCase() === ZERO_ADDRESS.toLowerCase()).length;
+  const saleCount = filteredDeeds.length - initCount;
 
-  // Export to CSV using Blob (avoids '#' URL truncation and escapes quotes)
   const handleExportCSV = () => {
     const headers = [
       'Deed No',
@@ -169,66 +181,101 @@ export const LedgerPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
-        <div>
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Cadastral Title Deeds Ledger
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                ERP-grade cryptographic record of all land plot registrations, sales, and witness conveyances.
-              </p>
-            </div>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <FileSpreadsheet className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Cadastral Title Deeds Ledger
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Immutable ledger of all parcel registrations, escrow conveyances, and notarized deeds.
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={loadDeeds}
-            className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-200/60 dark:hover:bg-slate-800 transition"
+            className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition"
             title="Reload ledger"
+            aria-label="Reload ledger"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600 dark:text-emerald-400' : ''}`} />
           </button>
 
           <button
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition flex items-center space-x-2 shadow-sm"
+            className="px-3.5 py-2 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 whitespace-nowrap"
           >
-            <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Export CSV</span>
           </button>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-xl">
-        <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Summary KPI Strip */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+        <div className="p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Recorded Deeds
+          </span>
+          <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+            {filteredDeeds.length}
+          </span>
+        </div>
+        <div className="p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Conveyance Volume
+          </span>
+          <span className="font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1 block">
+            {formatMon(totalVolumeWei)} <span className="text-xs font-semibold text-slate-500">MON</span>
+          </span>
+        </div>
+        <div className="p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Parcels Represented
+          </span>
+          <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+            {uniquePlotCount}
+          </span>
+        </div>
+        <div className="p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Registrations · Sales
+          </span>
+          <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+            {initCount} <span className="text-slate-400">·</span> {saleCount}
+          </span>
+        </div>
+      </div>
+
+      {/* Search, Filter & Sort Toolbar */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by Deed No, Survey No, Trader Nickname, Address, or Doc Hash..."
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+            placeholder="Search Deed No, Survey No, Trader, Wallet Address, or Hash..."
+            className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500"
           />
         </div>
 
-        <div className="flex items-center space-x-3 w-full md:w-auto">
-          <div className="flex items-center space-x-2 text-xs text-slate-500 dark:text-slate-400 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Filter className="w-3.5 h-3.5" />
-            <span>Filter Parcel:</span>
+            <span className="hidden sm:inline">Parcel:</span>
           </div>
           <select
             value={filterPlotId}
             onChange={(e) => setFilterPlotId(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-mono"
+            className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-mono"
           >
             <option value="all">All Parcels</option>
             {plots.map((p) => (
@@ -237,54 +284,72 @@ export const LedgerPage: React.FC = () => {
               </option>
             ))}
           </select>
+
+          <button
+            onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+            className="px-3 py-2 bg-slate-50 dark:bg-[#090d16] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5 whitespace-nowrap transition"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
+            <span>{sortOrder === 'desc' ? 'Newest First' : 'Oldest First'}</span>
+          </button>
         </div>
       </div>
 
       {/* Deeds Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md dark:shadow-2xl">
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-mono tracking-wider">
-                <th className="py-3.5 px-4 font-bold">Deed No</th>
-                <th className="py-3.5 px-4 font-bold">Date</th>
-                <th className="py-3.5 px-4 font-bold">Plot / Survey</th>
-                <th className="py-3.5 px-4 font-bold">From</th>
-                <th className="py-3.5 px-4 font-bold">To</th>
-                <th className="py-3.5 px-4 font-bold text-right">Price (MON)</th>
-                <th className="py-3.5 px-4 font-bold">Document</th>
-                <th className="py-3.5 px-4 font-bold text-center">Tx</th>
+              <tr className="bg-slate-50 dark:bg-[#0d1322] border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-mono text-[11px] tracking-wider">
+                <th className="py-3 px-4 font-semibold">Deed No</th>
+                <th className="py-3 px-4 font-semibold">Type</th>
+                <th className="py-3 px-4 font-semibold">Date / Block</th>
+                <th className="py-3 px-4 font-semibold">Parcel / Survey</th>
+                <th className="py-3 px-4 font-semibold">From</th>
+                <th className="py-3 px-4 font-semibold">To</th>
+                <th className="py-3 px-4 font-semibold text-right">Price (MON)</th>
+                <th className="py-3 px-4 font-semibold">Document</th>
+                <th className="py-3 px-4 font-semibold text-right">Hash / Tx</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80 font-sans">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
               {filteredDeeds.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500">
-                    No deed records match your search criteria.
+                  <td colSpan={9} className="py-14 text-center text-slate-500 dark:text-slate-400">
+                    <p className="font-medium text-slate-700 dark:text-slate-300">No matching deeds found</p>
+                    <p className="text-xs mt-1">
+                      Adjust your search query or clear the parcel filter to see all anchored deeds.
+                    </p>
                   </td>
                 </tr>
               ) : (
                 filteredDeeds.map((deed) => {
                   const isInitial = deed.from.toLowerCase() === ZERO_ADDRESS.toLowerCase();
                   const surveyNo = getSurveyNo(deed.plotId);
+                  const deedKey = String(deed.deedNo);
 
                   return (
                     <tr
-                      key={String(deed.deedNo)}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition group"
+                      key={deedKey}
+                      className="h-[46px] hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
                     >
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                        <div className="flex items-center space-x-1.5">
-                          <span className="text-emerald-700 dark:text-emerald-400">{formatDeedNo(deed.deedNo)}</span>
-                          {isInitial && (
-                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/20 font-bold">
-                              Init
-                            </span>
-                          )}
-                        </div>
+                      <td className="py-2.5 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                        {formatDeedNo(deed.deedNo)}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap text-[11px]">
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`text-[11px] font-semibold uppercase tracking-wider ${
+                            isInitial
+                              ? 'text-blue-600 dark:text-blue-400'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {isInitial ? 'Registration' : 'Conveyance'}
+                        </span>
+                      </td>
+
+                      <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap font-mono text-[11px] tabular-nums">
                         {deed.timestamp
                           ? new Date(deed.timestamp).toLocaleDateString()
                           : deed.blockNumber
@@ -292,49 +357,64 @@ export const LedgerPage: React.FC = () => {
                           : 'Confirmed'}
                       </td>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-2.5 px-4 whitespace-nowrap">
                         <a
                           href={`#/plot/${deed.plotId}`}
-                          className="font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+                          className="font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 tabular-nums transition"
                         >
                           Plot #{Number(deed.plotId)} · {surveyNo}
                         </a>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
                         {getPartyDisplay(deed.from)}
                       </td>
 
-                      <td className="py-3.5 px-4 text-emerald-700 dark:text-emerald-400 font-mono text-[11px] whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-emerald-700 dark:text-emerald-400 font-mono text-[11px] whitespace-nowrap">
                         {getPartyDisplay(deed.to)}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                         {formatMon(deed.price)}
                       </td>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-2.5 px-4 whitespace-nowrap">
                         <button
                           onClick={() => handleOpenDoc(deed.documentHash, Number(deed.plotId), isInitial)}
-                          className="flex items-center space-x-1 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-950 px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition font-mono text-[11px]"
+                          className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-[#090d16] px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition font-mono text-[11px]"
                         >
                           <FileText className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                           <span>{shortHash(deed.documentHash)}</span>
                         </button>
                       </td>
 
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        {deed.transactionHash && (
-                          <a
-                            href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded inline-flex"
-                            title="View on MonadVision"
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => handleCopyValue(deedKey, deed.transactionHash || deed.deedHash)}
+                            className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white rounded transition"
+                            title="Copy Deed / Transaction Hash"
+                            aria-label="Copy Hash"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
+                            {copiedKey === deedKey ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          {deed.transactionHash && (
+                            <a
+                              href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white rounded transition"
+                              title="View on MonadVision"
+                              aria-label="View on MonadVision"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -342,16 +422,15 @@ export const LedgerPage: React.FC = () => {
               )}
             </tbody>
 
-            {/* Total Row */}
             <tfoot>
-              <tr className="bg-slate-50 dark:bg-slate-950 border-t-2 border-slate-200 dark:border-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                <td className="py-4 px-4" colSpan={3}>
-                  Total Records: {filteredDeeds.length} Deeds
+              <tr className="bg-slate-50 dark:bg-[#0d1322] border-t border-slate-200 dark:border-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                <td className="py-3.5 px-4 tabular-nums" colSpan={4}>
+                  {filteredDeeds.length} Deed Record{filteredDeeds.length === 1 ? '' : 's'}
                 </td>
-                <td colSpan={2} className="py-4 px-4 text-right text-slate-500 dark:text-slate-400">
-                  Total Conveyance Volume:
+                <td colSpan={2} className="py-3.5 px-4 text-right text-slate-500 dark:text-slate-400 font-normal">
+                  Total Conveyance Volume
                 </td>
-                <td className="py-4 px-4 text-right text-emerald-700 dark:text-emerald-400">
+                <td className="py-3.5 px-4 text-right text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {formatMon(totalVolumeWei)} MON
                 </td>
                 <td colSpan={2}></td>
@@ -361,7 +440,6 @@ export const LedgerPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Document Viewer Modal */}
       {activeModalDoc && (
         <DocumentViewerModal
           document={activeModalDoc}

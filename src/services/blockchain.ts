@@ -308,32 +308,44 @@ function escapeXml(unsafe: string): string {
 export function generateCadastreNFTURI(plotId: number, surveyNo: string, village: string, areaSqm: number, owner: string): string {
   const safeSurvey = escapeXml(surveyNo);
   const safeVillage = escapeXml(village);
-  const safeOwner = owner ? `${owner.slice(0, 8)}...${owner.slice(-6)}` : 'Unassigned';
+  const safeOwner = owner && owner.toLowerCase() !== ZERO_ADDRESS.toLowerCase()
+    ? `${owner.slice(0, 6)}...${owner.slice(-4)}`
+    : 'Unassigned';
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
     <defs>
       <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#0f172a" />
-        <stop offset="100%" stop-color="#1e293b" />
+        <stop offset="0%" stop-color="#0b1120" />
+        <stop offset="100%" stop-color="#111827" />
       </linearGradient>
-      <linearGradient id="grid" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.2" />
-        <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.1" />
+      <linearGradient id="parcel" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#059669" stop-opacity="0.08" />
       </linearGradient>
     </defs>
-    <rect width="400" height="400" rx="20" fill="url(#bg)"/>
-    <rect x="20" y="20" width="360" height="360" rx="12" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6,6"/>
-    <path d="M 60,120 L 340,120 M 60,200 L 340,200 M 60,280 L 340,280 M 130,60 L 130,340 M 210,60 L 210,340 M 290,60 L 290,340" stroke="#1e293b" stroke-width="1.5"/>
-    <polygon points="120,130 280,110 310,270 140,290" fill="url(#grid)" stroke="#10b981" stroke-width="3"/>
-    <circle cx="120" cy="130" r="5" fill="#10b981"/>
-    <circle cx="280" cy="110" r="5" fill="#10b981"/>
-    <circle cx="310" cy="270" r="5" fill="#10b981"/>
-    <circle cx="140" cy="290" r="5" fill="#10b981"/>
-    <text x="36" y="52" fill="#94a3b8" font-family="monospace" font-size="12" font-weight="bold">MONAD CADASTRE</text>
-    <text x="36" y="80" fill="#f8fafc" font-family="sans-serif" font-size="20" font-weight="800">PLOT #${plotId}</text>
-    <text x="36" y="325" fill="#64748b" font-family="monospace" font-size="11">SURVEY: ${safeSurvey} · ${safeVillage}</text>
-    <text x="36" y="348" fill="#10b981" font-family="monospace" font-size="12" font-weight="600">${areaSqm} SQ. METERS</text>
-    <text x="36" y="368" fill="#94a3b8" font-family="monospace" font-size="9">OWNER: ${safeOwner}</text>
+    <rect width="400" height="400" fill="url(#bg)"/>
+    <g stroke="#1e293b" stroke-width="1">
+      <line x1="0" y1="80" x2="400" y2="80"/>
+      <line x1="0" y1="160" x2="400" y2="160"/>
+      <line x1="0" y1="240" x2="400" y2="240"/>
+      <line x1="0" y1="320" x2="400" y2="320"/>
+      <line x1="80" y1="0" x2="80" y2="400"/>
+      <line x1="160" y1="0" x2="160" y2="400"/>
+      <line x1="240" y1="0" x2="240" y2="400"/>
+      <line x1="320" y1="0" x2="320" y2="400"/>
+    </g>
+    <rect x="20" y="20" width="360" height="360" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <path d="M 20,38 L 20,20 L 38,20 M 362,20 L 380,20 L 380,38 M 20,362 L 20,380 L 38,380 M 362,380 L 380,380 L 380,362" fill="none" stroke="#10b981" stroke-width="2"/>
+    <polygon points="115,135 280,115 305,265 135,280" fill="url(#parcel)" stroke="#10b981" stroke-width="2.5"/>
+    <circle cx="115" cy="135" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <circle cx="280" cy="115" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <circle cx="305" cy="265" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <circle cx="135" cy="280" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <text x="36" y="48" fill="#94a3b8" font-family="monospace" font-size="11" letter-spacing="1.5">PLOTPROOF CADASTRE · MONAD</text>
+    <text x="36" y="76" fill="#f8fafc" font-family="sans-serif" font-size="22" font-weight="700">Parcel #${plotId} · ${safeSurvey}</text>
+    <line x1="36" y1="306" x2="364" y2="306" stroke="#1e293b" stroke-width="1"/>
+    <text x="36" y="330" fill="#cbd5e1" font-family="monospace" font-size="11">${safeVillage} · ${areaSqm} sq m</text>
+    <text x="36" y="352" fill="#10b981" font-family="monospace" font-size="11">Titleholder: ${safeOwner}</text>
   </svg>`;
 
   const metadata: NFTMetadata = {

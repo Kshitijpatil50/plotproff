@@ -28,7 +28,6 @@ export default function App() {
     };
   }, []);
 
-  // Parse route & plot ID
   const renderCurrentPage = () => {
     if (currentRoute === '#/plot' || currentRoute.startsWith('#/plot/')) {
       const idStr = currentRoute.replace('#/plot/', '').replace('#/plot', '');
@@ -52,7 +51,6 @@ export default function App() {
       return <LedgerPage />;
     }
 
-    // Default fallback
     return <PlotPage plotId={1} />;
   };
 
@@ -60,21 +58,21 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+      <div className="min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
         {!isScreenView && <Navbar currentRoute={currentRoute} />}
 
-        <main className="flex-1 pb-20 md:pb-8">
+        <main className="flex-1 pb-20 md:pb-10">
           {renderCurrentPage()}
         </main>
 
         {!isScreenView && (
-          <footer className="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-6 text-center text-xs text-slate-500 no-print transition-colors duration-200">
-            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-              <span>
-                PlotProof · Monad Blitz Hackathon · Immutable Cadastre & Title Deed Registry
+          <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0d1322] py-5 text-xs text-slate-500 dark:text-slate-400 no-print transition-colors duration-200">
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span className="font-medium">
+                PlotProof · Immutable Cadastre & Title Deed Registry
               </span>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                Chain ID 10143 (Monad Testnet)
+              <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                Monad Testnet · Chain ID 10143
               </span>
             </div>
           </footer>
