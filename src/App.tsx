@@ -66,12 +66,12 @@ export default function App() {
         </main>
 
         {!isScreenView && (
-          <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0d1322] py-5 text-xs text-slate-500 dark:text-slate-400 no-print transition-colors duration-200">
+          <footer className="border-t border-[#d6c2ab] dark:border-[#3d2e22] bg-white dark:bg-[#0d1322] py-5 text-xs text-slate-500 dark:text-slate-400 no-print transition-colors duration-200">
             <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-              <span className="font-medium">
-                PlotProof · Immutable Cadastre & Title Deed Registry
+              <span className="font-medium text-[#6b4226] dark:text-[#d9b38c]">
+                PlotProof · Immutable Cadastre &amp; Title Deed Registry
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-[11px] tabular-nums text-blue-700 dark:text-sky-400">
                 Monad Testnet · Chain ID 10143
               </span>
             </div>

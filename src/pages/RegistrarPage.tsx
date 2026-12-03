@@ -599,9 +599,9 @@ export const RegistrarPage: React.FC = () => {
   return (
     <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Flat 2-Zone Station Header */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
+      <div className="bg-white dark:bg-[#111827] border border-[#d6c2ab] dark:border-[#4a3728] rounded-xl flex flex-col md:flex-row md:items-center justify-between divide-y md:divide-y-0 md:divide-x divide-[#e8dcd0] dark:divide-[#3d2e22]">
         <div className="p-5 flex items-center gap-4 flex-1">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-[#faf6f0] dark:bg-[#231911] border border-[#d6c2ab] dark:border-[#5c3a21] flex items-center justify-center text-[#7c4a26] dark:text-yellow-400 shrink-0">
             <Landmark className="w-6 h-6" />
           </div>
           <div>
@@ -610,15 +610,15 @@ export const RegistrarPage: React.FC = () => {
                 Cadastral Registrar Witness Station
               </h1>
               <span className="text-slate-300 dark:text-slate-700">·</span>
-              <span className="text-xs font-mono font-medium text-amber-700 dark:text-amber-400">
+              <span className="text-xs font-mono font-semibold text-yellow-700 dark:text-yellow-400">
                 Notary Console
               </span>
               <span className="text-slate-300 dark:text-slate-700">·</span>
               <span
                 className={`text-xs font-mono font-medium ${
                   isRealContractConfigured()
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'text-blue-700 dark:text-sky-400'
+                    : 'text-[#7c4a26] dark:text-[#d9b38c]'
                 }`}
               >
                 {isRealContractConfigured() ? 'Monad Testnet Live' : 'Local Simulator Mode'}
@@ -639,10 +639,10 @@ export const RegistrarPage: React.FC = () => {
               <span className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
                 {formatMon(balance)}
               </span>
-              <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-mono">MON</span>
+              <span className="text-xs font-bold text-yellow-700 dark:text-yellow-400 font-mono">MON</span>
             </div>
             {balance < 12000000000000000000n && balance > 0n && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 inline-flex items-center gap-1">
+              <p className="text-[11px] text-yellow-700 dark:text-yellow-400 mt-1 inline-flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />
                 <span>Low balance (&lt;12 MON)</span>
               </p>
@@ -718,7 +718,7 @@ export const RegistrarPage: React.FC = () => {
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Coins className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <Coins className="w-4 h-4 text-yellow-600 dark:text-yellow-400 shrink-0" />
                 <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   Autonomous Drip & Assign Loop
                 </h3>
@@ -738,7 +738,7 @@ export const RegistrarPage: React.FC = () => {
                 id="autoAssign"
                 checked={autoAssignPlot}
                 onChange={(e) => setAutoAssignPlot(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090d16] text-emerald-600 focus:ring-0"
+                className="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090d16] text-blue-600 focus:ring-0"
               />
               <label htmlFor="autoAssign" className="cursor-pointer font-medium">
                 Auto-assign unassigned cadastre plot to newly funded trader
@@ -752,7 +752,7 @@ export const RegistrarPage: React.FC = () => {
                 className={`px-4 py-2 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap ${
                   isLoopRunning
                     ? 'bg-red-600 hover:bg-red-500 text-white'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold'
                 }`}
               >
                 {isLoopRunning ? (
@@ -770,9 +770,9 @@ export const RegistrarPage: React.FC = () => {
 
               <button
                 onClick={handleSeedPlots}
-                className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3.5 py-2 bg-[#faf6f0] hover:bg-[#f2eadf] dark:bg-[#1a140f] dark:hover:bg-[#241b13] text-[#6b4226] dark:text-[#e6b88a] border border-[#d6c2ab] dark:border-[#4a3728] rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
                 <span>Seed 12 Demo Plots</span>
               </button>
             </div>
@@ -1100,7 +1100,7 @@ export const RegistrarPage: React.FC = () => {
               onClick={() => setRegistryTab('parcels')}
               className={`px-3 py-1 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
                 registryTab === 'parcels'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -1112,7 +1112,7 @@ export const RegistrarPage: React.FC = () => {
               onClick={() => setRegistryTab('wallets')}
               className={`px-3 py-1 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
                 registryTab === 'wallets'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -1131,7 +1131,7 @@ export const RegistrarPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="bg-[#faf6f0] dark:bg-[#15110d] border-b border-[#e8dcd0] dark:border-[#3d2e22] text-[11px] font-semibold uppercase tracking-wider text-[#6b4226] dark:text-[#d9b38c]">
                     <th className="py-2.5 px-4">Parcel</th>
                     <th className="py-2.5 px-4">Sector &amp; Area</th>
                     <th className="py-2.5 px-4">On-Chain Status</th>
@@ -1155,7 +1155,7 @@ export const RegistrarPage: React.FC = () => {
                     return (
                       <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
                         <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                          <a href={`#/plot/${p.id}`} className="hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-slate-300 dark:decoration-slate-700">
+                          <a href={`#/plot/${p.id}`} className="text-[#7c4a26] dark:text-[#e6b88a] hover:text-blue-600 dark:hover:text-sky-400 underline decoration-[#d6c2ab] dark:decoration-slate-700">
                             Plot #{p.id}
                           </a>{' '}
                           <span className="text-slate-400 font-normal">·</span>{' '}
@@ -1170,14 +1170,14 @@ export const RegistrarPage: React.FC = () => {
                           ) : frozen ? (
                             <span className="text-red-600 dark:text-red-400 font-semibold">Frozen · Disputed</span>
                           ) : saleActive ? (
-                            <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                            <span className="text-yellow-700 dark:text-yellow-400 font-semibold">
                               Sale Active {salePaid ? '(Escrow Paid)' : '(Awaiting Buyer)'}
                             </span>
                           ) : (
                             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Clear Title</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono text-blue-700 dark:text-sky-400 whitespace-nowrap">
                           {exists && ownerAddr ? (
                             <span>
                               {ownerNick ? `${ownerNick} · ` : ''}
@@ -1209,7 +1209,7 @@ export const RegistrarPage: React.FC = () => {
                                   type="button"
                                   onClick={() => handleQuickAssignPlot(p, selectedTarget)}
                                   disabled={!inMemoryKey || !selectedTarget || isBusy}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
+                                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
                                 >
                                   {isBusy ? 'Minting...' : 'Mint to Wallet'}
                                 </button>
@@ -1220,7 +1220,7 @@ export const RegistrarPage: React.FC = () => {
                           ) : (
                             <a
                               href={`#/plot/${p.id}`}
-                              className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-medium inline-block"
+                              className="px-2.5 py-1 bg-[#faf6f0] hover:bg-[#f2eadf] dark:bg-[#1a140f] dark:hover:bg-[#241b13] border border-[#d6c2ab] dark:border-[#4a3728] text-[#6b4226] dark:text-[#e6b88a] rounded-lg text-[11px] font-medium inline-block"
                             >
                               Open Deed
                             </a>
@@ -1241,7 +1241,7 @@ export const RegistrarPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="bg-[#faf6f0] dark:bg-[#15110d] border-b border-[#e8dcd0] dark:border-[#3d2e22] text-[11px] font-semibold uppercase tracking-wider text-[#6b4226] dark:text-[#d9b38c]">
                   <th className="py-2.5 px-4">Trader Alias</th>
                   <th className="py-2.5 px-4">Wallet Address</th>
                   <th className="py-2.5 px-4">Starter Drip</th>
@@ -1264,12 +1264,12 @@ export const RegistrarPage: React.FC = () => {
                         {w.dripped ? (
                           <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Funded (0.3+ MON)</span>
                         ) : (
-                          <span className="text-amber-600 dark:text-amber-400 font-semibold">Pending Starter MON</span>
+                          <span className="text-yellow-700 dark:text-yellow-400 font-semibold">Pending Starter MON</span>
                         )}
                       </td>
                       <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {w.assignedPlot !== null ? (
-                          <a href={`#/plot/${w.assignedPlot}`} className="text-emerald-600 dark:text-emerald-400 hover:underline">
+                          <a href={`#/plot/${w.assignedPlot}`} className="text-blue-600 dark:text-sky-400 hover:underline">
                             Plot #{w.assignedPlot}
                           </a>
                         ) : (
@@ -1281,7 +1281,7 @@ export const RegistrarPage: React.FC = () => {
                           type="button"
                           onClick={() => handleManualDrip(w)}
                           disabled={!inMemoryKey || isDripping}
-                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-[11px] font-bold transition disabled:opacity-50 inline-flex items-center gap-1"
+                          className="px-2.5 py-1 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-lg text-[11px] font-bold transition disabled:opacity-50 inline-flex items-center gap-1"
                         >
                           <Coins className="w-3 h-3" />
                           <span>{isDripping ? 'Sending...' : 'Send 0.3 MON'}</span>

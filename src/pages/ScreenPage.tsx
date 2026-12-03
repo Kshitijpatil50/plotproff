@@ -112,10 +112,10 @@ export const ScreenPage: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                PlotProof <span className="text-emerald-600 dark:text-emerald-400">Live Cadastre Stage</span>
+                PlotProof <span className="text-[#7c4a26] dark:text-[#e6b88a]">Live Cadastre Stage</span>
               </h1>
               <span className="text-slate-300 dark:text-slate-700">·</span>
-              <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+              <span className="text-xs font-mono font-semibold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
                 Monad Consensus
               </span>
             </div>
@@ -126,11 +126,11 @@ export const ScreenPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
-              <span>Clear</span>
+              <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-sky-400"></span>
+              <span>Registered</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400"></span>
+              <span className="w-2 h-2 rounded-full bg-yellow-500 dark:bg-yellow-400"></span>
               <span>Escrow</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -167,10 +167,10 @@ export const ScreenPage: React.FC = () => {
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
               Plots Tokenized
             </span>
-            <div className="text-4xl sm:text-5xl font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-2 tracking-tight">
+            <div className="text-4xl sm:text-5xl font-bold text-[#7c4a26] dark:text-[#e6b88a] font-mono tabular-nums mt-2 tracking-tight">
               {tokenizedCount}
             </div>
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1.5 font-medium">
+            <p className="text-xs text-[#6b4226] dark:text-[#d9b38c] mt-1.5 font-medium">
               On-chain ERC-721 cadastre parcels
             </p>
           </div>
@@ -179,10 +179,10 @@ export const ScreenPage: React.FC = () => {
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
               Deeds Recorded
             </span>
-            <div className="text-4xl sm:text-5xl font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-2 tracking-tight">
+            <div className="text-4xl sm:text-5xl font-bold text-blue-700 dark:text-sky-400 font-mono tabular-nums mt-2 tracking-tight">
               {deeds.length}
             </div>
-            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1.5 font-medium">
+            <p className="text-xs text-blue-600 dark:text-sky-400 mt-1.5 font-medium">
               Cryptographically chained conveyances
             </p>
           </div>
@@ -215,11 +215,11 @@ export const ScreenPage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-4 space-y-5">
-            <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-4">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block font-mono">
+            <div className="bg-white dark:bg-[#111827] border border-yellow-300 dark:border-yellow-600/40 rounded-xl p-6 text-center space-y-4">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-yellow-700 dark:text-yellow-400 block font-mono">
                 Scan to Trade Live
               </span>
-              <div className="bg-white p-3.5 rounded-lg inline-block border border-slate-200">
+              <div className="bg-white p-3.5 rounded-lg inline-block border border-yellow-300 dark:border-yellow-600/50">
                 <QRCodeSVG value={meUrl} size={184} level="M" />
               </div>
               <div className="space-y-1">
@@ -232,20 +232,20 @@ export const ScreenPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center gap-4">
-              <div className="bg-white p-1.5 rounded-lg shrink-0 border border-slate-200">
+            <div className="bg-[#faf6f0] dark:bg-[#16120e] border border-[#d6c2ab] dark:border-[#4a3728] rounded-xl p-4 flex items-center gap-4">
+              <div className="bg-white p-1.5 rounded-lg shrink-0 border border-[#c7ad91] dark:border-[#5c3a21]">
                 <QRCodeSVG value={samplePlotUrl} size={60} level="L" />
               </div>
               <div className="min-w-0">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                <span className="text-xs font-bold text-[#6b4226] dark:text-[#e6b88a] block">
                   Sample Deed · Plot #1
                 </span>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11px] text-[#6b4226]/80 dark:text-[#d9b38c] mt-0.5">
                   Inspect boundary verification and full deed history.
                 </p>
                 <a
                   href="#/plot/1"
-                  className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-mono mt-1 inline-flex items-center gap-1"
+                  className="text-xs text-blue-600 dark:text-sky-400 hover:underline font-mono mt-1 inline-flex items-center gap-1"
                 >
                   <span>Open Deed #1</span>
                   <ExternalLink className="w-3 h-3" />
@@ -282,19 +282,25 @@ export const ScreenPage: React.FC = () => {
                     className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition"
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-600 dark:text-slate-300">
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      <span className="font-bold text-[#7c4a26] dark:text-[#e6b88a] tabular-nums">
                         {formatDeedNo(deed.deedNo)}
                       </span>
                       <span className="text-slate-300 dark:text-slate-700">·</span>
-                      <span className="uppercase text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span
+                        className={`uppercase text-[11px] font-semibold ${
+                          isInitial
+                            ? 'text-blue-600 dark:text-sky-400'
+                            : 'text-yellow-700 dark:text-yellow-400'
+                        }`}
+                      >
                         {isInitial ? 'Registration' : 'Sale'}
                       </span>
                       <span className="text-slate-300 dark:text-slate-700">·</span>
                       <strong className="text-slate-900 dark:text-white">{shortAddress(deed.from)}</strong>
                       <ArrowRight className="w-3 h-3 text-slate-400 inline" />
-                      <strong className="text-emerald-700 dark:text-emerald-400">{shortAddress(deed.to)}</strong>
+                      <strong className="text-blue-700 dark:text-sky-400">{shortAddress(deed.to)}</strong>
                       <span className="text-slate-300 dark:text-slate-700">·</span>
-                      <strong className="text-slate-900 dark:text-white tabular-nums">{formatMon(deed.price)} MON</strong>
+                      <strong className="text-yellow-700 dark:text-yellow-400 tabular-nums">{formatMon(deed.price)} MON</strong>
                       <span className="text-slate-300 dark:text-slate-700">·</span>
                       <span>Survey {surveyNo}</span>
                     </div>

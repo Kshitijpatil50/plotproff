@@ -140,20 +140,20 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         next.forEach(([lat, lng]) => {
           const marker = L.circleMarker([lat, lng], {
             radius: 6,
-            fillColor: '#10b981',
-            color: '#ffffff',
+            fillColor: '#facc15',
+            color: '#1e3a8a',
             weight: 2,
-            fillOpacity: 0.9,
+            fillOpacity: 0.95,
           });
           drawGroup.addLayer(marker);
         });
 
         if (next.length >= 3) {
           const poly = L.polygon(next, {
-            color: '#10b981',
-            fillColor: '#10b981',
+            color: '#2563eb',
+            fillColor: '#3b82f6',
             fillOpacity: 0.25,
-            weight: 2,
+            weight: 2.5,
             dashArray: next.length === 4 ? undefined : '4,4',
           });
           drawGroup.addLayer(poly);
@@ -193,7 +193,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     if (highlightPolygon && highlightPolygon.length >= 3) {
       const status = selectedPlotId ? plotStatuses[selectedPlotId] || 'clear' : 'clear';
       const color =
-        status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#f59e0b' : '#10b981';
+        status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#eab308' : '#2563eb';
 
       const poly = L.polygon(highlightPolygon, {
         color,
@@ -240,7 +240,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         const isPulsing = pulsePlotId === p.id;
 
         const color =
-          status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#f59e0b' : '#10b981';
+          status === 'disputed_frozen' ? '#ef4444' : status === 'sale_pending' ? '#eab308' : '#3b82f6';
 
         const poly = L.polygon(p.polygon, {
           color: isSelected || isPulsing ? '#ffffff' : color,
@@ -314,16 +314,16 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       <div className="absolute top-3 left-3 z-[400] flex items-center">
         <button
           onClick={toggleTileMode}
-          className="bg-white/95 dark:bg-[#111827]/95 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 backdrop-blur-md px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
+          className="bg-white/95 dark:bg-[#111827]/95 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-[#d6c2ab] dark:border-[#4a3728] backdrop-blur-md px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
           title="Toggle Satellite / Street Map"
         >
-          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" />
           <span>{tileMode === 'satellite' ? 'Satellite' : 'Street Map'}</span>
         </button>
       </div>
 
       {/* Top-Right Zoom & Recenter Toolbar */}
-      <div className="absolute top-3 right-3 z-[400] inline-flex items-center bg-white/95 dark:bg-[#111827]/95 border border-slate-200 dark:border-slate-700 backdrop-blur-md rounded-lg shadow-sm divide-x divide-slate-200 dark:divide-slate-700 overflow-hidden">
+      <div className="absolute top-3 right-3 z-[400] inline-flex items-center bg-white/95 dark:bg-[#111827]/95 border border-[#d6c2ab] dark:border-[#4a3728] backdrop-blur-md rounded-lg shadow-sm divide-x divide-slate-200 dark:divide-slate-700 overflow-hidden">
         <button
           onClick={() => mapRef.current?.zoomIn()}
           className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -342,7 +342,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         </button>
         <button
           onClick={recenter}
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          className="p-2 text-blue-600 dark:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           title="Fit Parcel Bounds"
           aria-label="Fit Parcel Bounds"
         >
@@ -352,8 +352,8 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
       {/* Survey Vertex Capture Banner */}
       {isDrawing && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-[#111827]/95 border border-emerald-500/60 backdrop-blur-md px-3.5 py-2 rounded-lg shadow-lg text-xs text-slate-900 dark:text-slate-100 inline-flex items-center gap-2.5 max-w-[92%]">
-          <Crosshair className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-[#111827]/95 border border-yellow-500/70 backdrop-blur-md px-3.5 py-2 rounded-lg shadow-lg text-xs text-slate-900 dark:text-slate-100 inline-flex items-center gap-2.5 max-w-[92%]">
+          <Crosshair className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" />
           <span className="font-medium tabular-nums truncate">
             {drawnCount < 4
               ? `Survey Mode · Click 4 parcel corners on map (${drawnCount}/4)`

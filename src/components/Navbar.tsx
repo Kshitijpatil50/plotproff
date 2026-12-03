@@ -96,10 +96,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Brand Logo */}
           <a href="#/plot/1" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white transition-colors group-hover:bg-emerald-500">
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <rect x="4" y="4" width="16" height="16" rx="2" />
-                <path d="M4 11h16M11 4v16" />
+            <div className="w-8 h-8 rounded-lg bg-[#5c3a21] dark:bg-[#4a2e1b] border border-yellow-500/50 flex items-center justify-center text-yellow-300 transition-colors group-hover:bg-[#6e4628]">
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" strokeWidth="2.2">
+                <rect x="4" y="4" width="16" height="16" rx="2" stroke="#facc15" />
+                <path d="M4 11h16" stroke="#60a5fa" />
+                <path d="M11 4v16" stroke="#facc15" />
               </svg>
             </div>
             <span className="font-display font-bold text-slate-900 dark:text-white text-base tracking-tight whitespace-nowrap">
@@ -118,14 +119,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                   href={item.href}
                   className={`relative h-full inline-flex items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                      ? 'text-blue-700 dark:text-sky-400 font-semibold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600 dark:text-sky-400' : ''}`} />
                   <span>{item.label}</span>
                   {active && (
-                    <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-t-full" />
+                    <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-yellow-500 dark:bg-yellow-400 rounded-t-full" />
                   )}
                 </a>
               );
@@ -171,7 +172,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
               href={item.href}
               className={`flex flex-col items-center justify-center min-h-[44px] px-2 rounded-lg text-[10px] font-semibold whitespace-nowrap shrink-0 transition ${
                 active
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-blue-700 dark:text-sky-400'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >

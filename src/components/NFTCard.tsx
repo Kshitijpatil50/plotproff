@@ -41,12 +41,12 @@ export const NFTCard: React.FC<NFTCardProps> = ({
 
   if (compact) {
     return (
-      <div className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex items-center gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition">
-        <div className="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/20 shrink-0 flex items-center justify-center overflow-hidden">
+      <div className="bg-[#faf6f0] dark:bg-[#15110d] border border-[#d6c2ab] dark:border-[#4a3728] rounded-xl p-3 flex items-center gap-3 hover:border-[#b08d6a] dark:hover:border-[#6e5038] transition">
+        <div className="w-11 h-11 rounded-lg bg-[#5c3a21]/10 dark:bg-[#5c3a21]/40 border border-yellow-500/40 shrink-0 flex items-center justify-center overflow-hidden">
           {metadata?.image ? (
             <img src={metadata.image} alt={`Plot #${plotId}`} className="w-full h-full object-cover" />
           ) : (
-            <span className="font-mono text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <span className="font-mono text-xs font-bold tabular-nums text-[#6b4226] dark:text-yellow-400">
               #{plotId}
             </span>
           )}
@@ -56,11 +56,11 @@ export const NFTCard: React.FC<NFTCardProps> = ({
             <span className="font-semibold text-slate-900 dark:text-white text-sm truncate">
               Survey {surveyNo}
             </span>
-            <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+            <span className="text-[11px] font-mono font-semibold tabular-nums text-blue-700 dark:text-sky-400 shrink-0">
               Plot #{plotId}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+          <p className="text-xs text-[#6b4226] dark:text-[#d9b38c] truncate mt-0.5 tabular-nums">
             {village} · {areaSqm} m²
           </p>
         </div>
@@ -69,9 +69,9 @@ export const NFTCard: React.FC<NFTCardProps> = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-slate-900 dark:text-slate-100 flex flex-col">
+    <div className="bg-white dark:bg-[#111827] border border-[#d6c2ab] dark:border-[#4a3728] rounded-xl overflow-hidden text-slate-900 dark:text-slate-100 flex flex-col">
       {/* Blueprint Artwork Canvas */}
-      <div className="relative aspect-square w-full bg-slate-50 dark:bg-[#070b14] flex items-center justify-center border-b border-slate-200 dark:border-slate-800 p-3">
+      <div className="relative aspect-square w-full bg-[#faf6f0] dark:bg-[#14100c] flex items-center justify-center border-b border-[#d6c2ab] dark:border-[#4a3728] p-3">
         {metadata?.image ? (
           <img
             src={metadata.image}
@@ -80,9 +80,9 @@ export const NFTCard: React.FC<NFTCardProps> = ({
           />
         ) : (
           <div className="w-full h-full bg-slate-100/70 dark:bg-[#0d1322] rounded-lg flex flex-col items-center justify-center p-6 text-center border border-slate-200 dark:border-slate-800">
-            <ShieldCheck className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mb-2" />
+            <ShieldCheck className="w-10 h-10 text-blue-600 dark:text-sky-400 mb-2" />
             <span className="text-sm font-semibold text-slate-900 dark:text-white">Monad Cadastre Token</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-1">
+            <span className="text-xs text-yellow-700 dark:text-yellow-400 font-mono tabular-nums mt-1">
               Plot ID #{plotId}
             </span>
           </div>
@@ -97,12 +97,12 @@ export const NFTCard: React.FC<NFTCardProps> = ({
               <h4 className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
                 Survey {surveyNo}
               </h4>
-              <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+              <span className="font-mono text-xs font-semibold text-yellow-700 dark:text-yellow-400 tabular-nums shrink-0">
                 #{plotId}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs text-[#6b4226] dark:text-[#d9b38c] mt-1 tabular-nums">
+              <MapPin className="w-3.5 h-3.5 text-[#8c5832] dark:text-[#d9a97c] shrink-0" />
               <span className="truncate">
                 {village} · {areaSqm} m² ({Math.round(areaSqm * 10.7639)} sq ft)
               </span>
@@ -133,7 +133,7 @@ export const NFTCard: React.FC<NFTCardProps> = ({
           {boundaryHash && (
             <div className="py-2 flex justify-between items-center">
               <span className="text-slate-500 dark:text-slate-400">Boundary Hash</span>
-              <span className="font-mono text-emerald-700 dark:text-emerald-400">{shortHash(boundaryHash)}</span>
+              <span className="font-mono text-[#7c4a26] dark:text-[#e6b88a]">{shortHash(boundaryHash)}</span>
             </div>
           )}
           <div className="pt-2 flex justify-between items-center">

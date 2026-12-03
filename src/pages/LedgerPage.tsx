@@ -211,9 +211,9 @@ export const LedgerPage: React.FC = () => {
 
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 whitespace-nowrap"
+            className="px-3.5 py-2 bg-[#faf6f0] dark:bg-[#16120e] hover:bg-[#f2eadf] dark:hover:bg-[#221a13] text-[#6b4226] dark:text-[#e6b88a] border border-[#d6c2ab] dark:border-[#4a3728] rounded-lg text-xs font-semibold transition inline-flex items-center gap-2 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Download className="w-3.5 h-3.5 text-[#7c4a26] dark:text-yellow-400" />
             <span>Export CSV</span>
           </button>
         </div>
@@ -225,7 +225,7 @@ export const LedgerPage: React.FC = () => {
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Recorded Deeds
           </span>
-          <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+          <span className="font-mono text-2xl font-bold text-blue-700 dark:text-sky-400 tabular-nums mt-1 block">
             {filteredDeeds.length}
           </span>
         </div>
@@ -233,7 +233,7 @@ export const LedgerPage: React.FC = () => {
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Conveyance Volume
           </span>
-          <span className="font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1 block">
+          <span className="font-mono text-2xl font-bold text-yellow-700 dark:text-yellow-400 tabular-nums mt-1 block">
             {formatMon(totalVolumeWei)} <span className="text-xs font-semibold text-slate-500">MON</span>
           </span>
         </div>
@@ -241,7 +241,7 @@ export const LedgerPage: React.FC = () => {
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Parcels Represented
           </span>
-          <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 block">
+          <span className="font-mono text-2xl font-bold text-[#7c4a26] dark:text-[#e6b88a] tabular-nums mt-1 block">
             {uniquePlotCount}
           </span>
         </div>
@@ -334,7 +334,7 @@ export const LedgerPage: React.FC = () => {
                       key={deedKey}
                       className="h-[46px] hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
                     >
-                      <td className="py-2.5 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-4 font-mono font-bold text-[#7c4a26] dark:text-[#e6b88a] tabular-nums whitespace-nowrap">
                         {formatDeedNo(deed.deedNo)}
                       </td>
 
@@ -342,8 +342,8 @@ export const LedgerPage: React.FC = () => {
                         <span
                           className={`text-[11px] font-semibold uppercase tracking-wider ${
                             isInitial
-                              ? 'text-blue-600 dark:text-blue-400'
-                              : 'text-slate-600 dark:text-slate-300'
+                              ? 'text-blue-600 dark:text-sky-400'
+                              : 'text-yellow-700 dark:text-yellow-400'
                           }`}
                         >
                           {isInitial ? 'Registration' : 'Conveyance'}
@@ -361,7 +361,7 @@ export const LedgerPage: React.FC = () => {
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <a
                           href={`#/plot/${deed.plotId}`}
-                          className="font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 tabular-nums transition"
+                          className="font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-sky-400 tabular-nums transition"
                         >
                           Plot #{Number(deed.plotId)} · {surveyNo}
                         </a>
@@ -371,7 +371,7 @@ export const LedgerPage: React.FC = () => {
                         {getPartyDisplay(deed.from)}
                       </td>
 
-                      <td className="py-2.5 px-4 text-emerald-700 dark:text-emerald-400 font-mono text-[11px] whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-blue-700 dark:text-sky-400 font-mono text-[11px] whitespace-nowrap">
                         {getPartyDisplay(deed.to)}
                       </td>
 
@@ -382,9 +382,9 @@ export const LedgerPage: React.FC = () => {
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <button
                           onClick={() => handleOpenDoc(deed.documentHash, Number(deed.plotId), isInitial)}
-                          className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-[#090d16] px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition font-mono text-[11px]"
+                          className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-[#090d16] px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-sky-700 transition font-mono text-[11px]"
                         >
-                          <FileText className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <FileText className="w-3 h-3 text-blue-600 dark:text-sky-400" />
                           <span>{shortHash(deed.documentHash)}</span>
                         </button>
                       </td>
@@ -438,7 +438,7 @@ export const LedgerPage: React.FC = () => {
                 <td colSpan={2} className="py-3.5 px-4 text-right text-slate-500 dark:text-slate-400 font-normal">
                   Total Conveyance Volume
                 </td>
-                <td className="py-3.5 px-4 text-right text-emerald-700 dark:text-emerald-400 tabular-nums">
+                <td className="py-3.5 px-4 text-right text-yellow-700 dark:text-yellow-400 tabular-nums">
                   {formatMon(totalVolumeWei)} MON
                 </td>
                 <td colSpan={2}></td>

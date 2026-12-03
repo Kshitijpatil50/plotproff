@@ -509,7 +509,7 @@ export const MePage: React.FC = () => {
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
         {/* Identity Zone */}
         <div className="p-5 flex items-center gap-4 flex-1">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-lg font-mono shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-[#5c3a21] dark:bg-[#4a2e1b] border border-yellow-500/50 flex items-center justify-center text-yellow-300 font-bold text-lg font-mono shrink-0">
             {nickname.slice(0, 2).toUpperCase() || 'TR'}
           </div>
 
@@ -521,12 +521,12 @@ export const MePage: React.FC = () => {
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-semibold"
+                    className="bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-semibold"
                     placeholder="Trader alias"
                   />
                   <button
                     onClick={handleSaveNickname}
-                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold"
+                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
                   >
                     Save
                   </button>
@@ -538,14 +538,14 @@ export const MePage: React.FC = () => {
                   </h1>
                   <button
                     onClick={() => setIsEditingNick(true)}
-                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline font-medium"
+                    className="text-xs text-blue-600 dark:text-sky-400 hover:underline font-medium"
                   >
                     Rename
                   </button>
                 </div>
               )}
               <span className="text-xs text-slate-400 dark:text-slate-600">·</span>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Burner Signer</span>
+              <span className="text-xs font-mono text-[#7c4a26] dark:text-[#d9b38c]">Burner Signer</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -578,7 +578,7 @@ export const MePage: React.FC = () => {
                       onChange={(e) => {
                         if (e.target.value) handleSwitchProfile(e.target.value as `0x${string}`);
                       }}
-                      className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
+                      className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-500"
                     >
                       {profiles.map((p) => {
                         const w = allWallets[p.address.toLowerCase()];
@@ -593,10 +593,10 @@ export const MePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCreateNewProfile}
-                      className="px-2 py-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-medium transition inline-flex items-center gap-1 whitespace-nowrap"
+                      className="px-2 py-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-sky-300 rounded-lg text-[11px] font-medium transition inline-flex items-center gap-1 whitespace-nowrap"
                       title="Create a second trader burner wallet in this browser to test Buyer/Seller flows"
                     >
-                      <UserPlus className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <UserPlus className="w-3 h-3 text-blue-600 dark:text-sky-400" />
                       <span>New Trader</span>
                     </button>
                   </div>
@@ -616,10 +616,10 @@ export const MePage: React.FC = () => {
               <span className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
                 {formatMon(balance)}
               </span>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">MON</span>
+              <span className="text-xs font-bold text-yellow-700 dark:text-yellow-400 font-mono">MON</span>
             </div>
             {!isDripped && balance === 0n && (
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+              <div className="flex items-center gap-1.5 text-[11px] text-yellow-700 dark:text-yellow-400 mt-1">
                 <Clock className="w-3 h-3 animate-spin" />
                 <span>Awaiting starter MON drip</span>
               </div>
@@ -690,9 +690,9 @@ export const MePage: React.FC = () => {
 
       {/* Incoming Purchase Offers */}
       {incomingOffers.length > 0 && (
-        <div className="bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-500/40 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-950/20 flex items-center gap-2">
-            <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+        <div className="bg-white dark:bg-[#111827] border border-yellow-300 dark:border-yellow-500/40 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-yellow-200 dark:border-yellow-500/20 bg-yellow-50/70 dark:bg-yellow-950/20 flex items-center gap-2">
+            <Coins className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
               Incoming Land Purchase Offers ({incomingOffers.length})
             </h2>
@@ -714,7 +714,7 @@ export const MePage: React.FC = () => {
                         Plot #{item.plotId} · Survey {item.doc.surveyNo}
                       </span>
                       <span className="text-slate-300 dark:text-slate-700">·</span>
-                      <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                      <span className="text-xs font-mono font-bold text-yellow-700 dark:text-yellow-400 tabular-nums">
                         {formatMon(item.sale.price)} MON
                       </span>
                     </div>
@@ -734,15 +734,15 @@ export const MePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleInspectAgreement(item.sale.documentHash, item.plotId)}
-                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-slate-700 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
                       <span>View Agreement</span>
                     </button>
 
                     <a
                       href={`#/plot/${item.plotId}`}
-                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                      className="px-3 py-1.5 bg-[#faf6f0] dark:bg-[#1a140f] hover:bg-[#f2eadf] dark:hover:bg-[#241b13] text-[#6b4226] dark:text-[#e6b88a] border border-[#d6c2ab] dark:border-[#4a3728] rounded-lg text-xs font-medium whitespace-nowrap"
                     >
                       Inspect Plot
                     </a>
@@ -760,7 +760,7 @@ export const MePage: React.FC = () => {
                         <button
                           onClick={() => handlePayForPlot(item.plotId, item.sale.price)}
                           disabled={isTxPending || hasInsufficientFunds}
-                          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="px-3.5 py-1.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-lg text-xs font-bold transition disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <Coins className="w-3.5 h-3.5" />
                           <span>Pay {formatMon(item.sale.price)} MON</span>
@@ -830,7 +830,7 @@ export const MePage: React.FC = () => {
                       {isFrozen ? (
                         <span className="text-red-700 dark:text-red-400 font-semibold">Disputed · Frozen</span>
                       ) : hasActiveSale ? (
-                        <span className="text-amber-700 dark:text-amber-400 font-semibold tabular-nums">
+                        <span className="text-yellow-700 dark:text-yellow-400 font-semibold tabular-nums">
                           Sale Active · {formatMon(sale.price)} MON {sale.paid ? '(Paid)' : ''}
                         </span>
                       ) : (
@@ -840,13 +840,13 @@ export const MePage: React.FC = () => {
 
                     {hasActiveSale && (
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="text-slate-500 dark:text-slate-400 font-mono truncate">
+                        <span className="text-[#6b4226] dark:text-[#d9b38c] font-mono truncate">
                           Buyer: {allWallets[sale.buyer.toLowerCase()]?.nick || shortAddress(sale.buyer)}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleInspectAgreement(sale.documentHash, doc.id)}
-                          className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium inline-flex items-center gap-1 shrink-0"
+                          className="text-blue-700 dark:text-sky-400 hover:underline font-medium inline-flex items-center gap-1 shrink-0"
                         >
                           <FileText className="w-3 h-3" />
                           <span>Agreement</span>
@@ -859,7 +859,7 @@ export const MePage: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <a
                         href={`#/plot/${doc.id}`}
-                        className="py-2 text-center bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium transition whitespace-nowrap"
+                        className="py-2 text-center bg-[#faf6f0] hover:bg-[#f2eadf] dark:bg-[#1a140f] dark:hover:bg-[#241b13] border border-[#d6c2ab] dark:border-[#4a3728] text-[#6b4226] dark:text-[#e6b88a] rounded-lg text-xs font-medium transition whitespace-nowrap"
                       >
                         Inspect Deed
                       </a>
@@ -868,7 +868,7 @@ export const MePage: React.FC = () => {
                         <button
                           onClick={() => handleOpenSellModal(doc.id, doc.surveyNo)}
                           disabled={isTxPending}
-                          className="py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap"
+                          className="py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap"
                         >
                           Propose Sale
                         </button>
