@@ -28,33 +28,35 @@ export default function App() {
     };
   }, []);
 
+  const normalizedRoute = currentRoute.split('?')[0].replace(/\/+$/, '') || '#/plot/1';
+
   const renderCurrentPage = () => {
-    if (currentRoute === '#/plot' || currentRoute.startsWith('#/plot/')) {
-      const idStr = currentRoute.replace('#/plot/', '').replace('#/plot', '');
+    if (normalizedRoute === '#/plot' || normalizedRoute.startsWith('#/plot/')) {
+      const idStr = normalizedRoute.replace('#/plot/', '').replace('#/plot', '');
       const plotId = parseInt(idStr, 10);
       return <PlotPage plotId={!isNaN(plotId) && plotId >= 1 ? plotId : 1} />;
     }
 
-    if (currentRoute === '#/me') {
+    if (normalizedRoute === '#/me') {
       return <MePage />;
     }
 
-    if (currentRoute === '#/registrar') {
+    if (normalizedRoute === '#/registrar') {
       return <RegistrarPage />;
     }
 
-    if (currentRoute === '#/screen') {
+    if (normalizedRoute === '#/screen') {
       return <ScreenPage />;
     }
 
-    if (currentRoute === '#/ledger') {
+    if (normalizedRoute === '#/ledger') {
       return <LedgerPage />;
     }
 
     return <PlotPage plotId={1} />;
   };
 
-  const isScreenView = currentRoute === '#/screen';
+  const isScreenView = normalizedRoute === '#/screen';
 
   return (
     <ThemeProvider>

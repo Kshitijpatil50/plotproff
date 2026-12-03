@@ -163,11 +163,19 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
   }, [mapViewMode, allPlots, onChain, sale]);
 
   useEffect(() => {
+    let cancelled = false;
     const current = allPlots.find((p) => p.id === plotId);
     if (current) {
       setPlotDoc(current);
-      verifyBoundary(plotId).then(setBoundaryCheck).catch(() => {});
+      verifyBoundary(plotId)
+        .then((res) => {
+          if (!cancelled) setBoundaryCheck(res);
+        })
+        .catch(() => {});
     }
+    return () => {
+      cancelled = true;
+    };
   }, [allPlots, plotId]);
 
   let status: PlotStatus = 'clear';
@@ -196,13 +204,13 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
 
     let computed = '';
     try {
-      if (docItem.text) {
-        computed = computeDocumentHash(docItem.text);
-      } else if (docItem.dataBase64) {
+      if (docItem.dataBase64) {
         const bin = atob(docItem.dataBase64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         computed = computeDocumentHash(bytes);
+      } else if (docItem.text) {
+        computed = computeDocumentHash(docItem.text);
       }
     } catch {
       computed = '';
@@ -306,7 +314,14 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
           <div className="border border-slate-400 p-3 bg-slate-50 text-xs font-mono">
             <p><strong>Cryptographic Boundary Hash:</strong> {onChain?.boundaryHash || plotDoc?.boundaryHash}</p>
             <p><strong>Title Head Hash:</strong> {onChain?.titleHead || ZERO_HASH}</p>
-            <p><strong>Chain of Title Verification:</strong> {chainIntegrity.intact ? `INTACT (${chainIntegrity.count} verified deeds)` : `BROKEN`}</p>
+            <p>
+              <strong>Chain of Title Verification:</strong>{' '}
+              {deeds.length === 0
+                ? 'PENDING REGISTRATION (0 deeds)'
+                : chainIntegrity.intact
+                ? `INTACT (${chainIntegrity.count} verified deeds)`
+                : 'BROKEN'}
+            </p>
           </div>
 
           <div>
@@ -439,6 +454,24 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
           </a>
         ))}
       </div>
+
+      {/* Missing / Unseeded Parcel Notice */}
+      {!loading && !plotDoc && !onChain?.exists && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              Parcel <strong>#{plotId}</strong> has not been surveyed in this cadastre yet. Select an existing parcel above or inspect Plot #1.
+            </span>
+          </div>
+          <a
+            href="#/plot/1"
+            className="px-3 py-1.5 bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-700 rounded-lg text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0"
+          >
+            Go to Plot #1
+          </a>
+        </div>
+      )}
 
       {/* Main Spatial + Cryptographic Inspection Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start no-print">

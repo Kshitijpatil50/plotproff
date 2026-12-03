@@ -112,8 +112,28 @@ export const RegistrarPage: React.FC = () => {
   const [manualSurveyNo, setManualSurveyNo] = useState<string>('202/1');
   const [manualVillage, setManualVillage] = useState<string>('Shivajinagar');
 
-  const [tamperedPlotId, setTamperedPlotId] = useState<number | null>(null);
-  const [originalPolygon, setOriginalPolygon] = useState<[number, number][] | null>(null);
+  const [tamperedPlotId, setTamperedPlotId] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('pp_tamper_backup');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return typeof parsed?.plotId === 'number' ? parsed.plotId : null;
+    } catch {
+      return null;
+    }
+  });
+  const [originalPolygon, setOriginalPolygon] = useState<[number, number][] | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('pp_tamper_backup');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed?.originalPolygon) ? parsed.originalPolygon : null;
+    } catch {
+      return null;
+    }
+  });
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const [logs, setLogs] = useState<
@@ -181,6 +201,13 @@ export const RegistrarPage: React.FC = () => {
   useEffect(() => {
     refreshRegistrarState();
   }, [inMemoryKey]);
+
+  useEffect(() => {
+    if (keyError && isLoopRunning) {
+      setIsLoopRunning(false);
+      addLog(`Autonomous loop paused: ${keyError}`, 'error');
+    }
+  }, [keyError, isLoopRunning]);
 
   const scanSalesAndDisputes = async () => {
     if (plots.length === 0) {
@@ -274,9 +301,16 @@ export const RegistrarPage: React.FC = () => {
         addLog(`Drip confirmed on Monad.`, 'success', dripTx);
         setDripCount((c) => c + 1);
 
-        let assignedPlotId: number | null = null;
+        // Immediately persist dripped=true so subsequent plot assignment failures cannot trigger double-drip
+        await saveWallet({
+          ...targetWallet,
+          dripped: true,
+          ts: Date.now(),
+        });
 
-        if (autoAssignPlotRef.current) {
+        let assignedPlotId: number | null = targetWallet.assignedPlot;
+
+        if (autoAssignPlotRef.current && targetWallet.assignedPlot === null) {
           for (const p of currentPlots) {
             const pState = await fetchPlotState(p.id);
             if (!pState.exists) {
@@ -322,12 +356,14 @@ export const RegistrarPage: React.FC = () => {
           }
         }
 
-        await saveWallet({
-          ...targetWallet,
-          dripped: true,
-          assignedPlot: assignedPlotId,
-          ts: Date.now(),
-        });
+        if (assignedPlotId !== targetWallet.assignedPlot) {
+          await saveWallet({
+            ...targetWallet,
+            dripped: true,
+            assignedPlot: assignedPlotId,
+            ts: Date.now(),
+          });
+        }
       } catch (err: any) {
         if (!dripConfirmed) {
           inFlightDripsRef.current.delete(targetKey);
@@ -346,23 +382,32 @@ export const RegistrarPage: React.FC = () => {
   }, [isLoopRunning, inMemoryKey]);
 
   const handleRegisterManualPlot = async () => {
-    if (!inMemoryKey || manualPolygon.length < 4 || !/^0x[a-fA-F0-9]{40}$/.test(manualOwner.trim())) {
+    const trimmedSurvey = manualSurveyNo.trim();
+    const trimmedVillage = manualVillage.trim();
+    const trimmedOwner = manualOwner.trim();
+
+    if (!inMemoryKey || manualPolygon.length < 4 || !/^0x[a-fA-F0-9]{40}$/.test(trimmedOwner)) {
       addLog('Select 4 map corners and a valid owner wallet address.', 'error');
       return;
     }
+    if (!trimmedSurvey || !trimmedVillage) {
+      addLog('Survey Number and Village / Sector are required.', 'error');
+      return;
+    }
 
+    setBusyActionKey('manual_reg');
     try {
-      const ownerAddr = manualOwner.trim() as Address;
+      const ownerAddr = trimmedOwner as Address;
       const nextId = plots.length > 0 ? Math.max(...plots.map((p) => p.id)) + 1 : 1;
       const boundaryHash = computeBoundaryHash(manualPolygon);
       const areaSqm = computePolygonAreaSqm(manualPolygon);
 
-      addLog(`Registering manual Plot #${nextId} (Survey ${manualSurveyNo})...`, 'info');
+      addLog(`Registering manual Plot #${nextId} (Survey ${trimmedSurvey})...`, 'info');
 
       const titleText = generateTitleRecordText({
         plotId: nextId,
-        surveyNo: manualSurveyNo,
-        village: manualVillage,
+        surveyNo: trimmedSurvey,
+        village: trimmedVillage,
         areaSqm,
         owner: ownerAddr,
         boundaryHash,
@@ -370,19 +415,9 @@ export const RegistrarPage: React.FC = () => {
       });
       const titleDocHash = computeDocumentHash(titleText);
 
-      const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
-        plotId: nextId,
-        owner: ownerAddr,
-        surveyNo: manualSurveyNo,
-        village: manualVillage,
-        areaSqm,
-        boundaryHash,
-        titleDocHash,
-      });
-
       await saveDocument({
         hash: titleDocHash,
-        name: `Title-Record-Survey-${manualSurveyNo.replace('/', '-')}.txt`,
+        name: `Title-Record-Survey-${trimmedSurvey.replace('/', '-')}.txt`,
         mime: 'text/plain',
         size: titleText.length,
         kind: 'title',
@@ -394,9 +429,9 @@ export const RegistrarPage: React.FC = () => {
 
       const plotDoc: PlotDoc = {
         id: nextId,
-        name: `Survey Plot ${manualSurveyNo}`,
-        surveyNo: manualSurveyNo,
-        village: manualVillage,
+        name: `Survey Plot ${trimmedSurvey}`,
+        surveyNo: trimmedSurvey,
+        village: trimmedVillage,
         areaSqm,
         polygon: manualPolygon,
         boundaryHash,
@@ -405,46 +440,73 @@ export const RegistrarPage: React.FC = () => {
       };
       await savePlot(plotDoc);
 
+      const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
+        plotId: nextId,
+        owner: ownerAddr,
+        surveyNo: trimmedSurvey,
+        village: trimmedVillage,
+        areaSqm,
+        boundaryHash,
+        titleDocHash,
+      });
+
       addLog(`Manual Plot #${nextId} tokenized and recorded.`, 'success', regTx);
       setIsManualDrawing(false);
       setManualPolygon([]);
+      setManualSurveyNo(`202/${nextId + 1}`);
       refreshRegistrarState();
       scanSalesAndDisputes();
     } catch (err: any) {
       addLog(`Manual registration error: ${formatContractError(err)}`, 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const handleApproveSale = async (plotId: number) => {
     if (!inMemoryKey) return;
+    setBusyActionKey(`approve_${plotId}`);
     try {
       addLog(`Attesting deed and approving sale for Plot #${plotId}...`, 'info');
       const txHash = await callApproveSale(inMemoryKey as `0x${string}`, plotId);
       addLog(`Sale approved and deed recorded into chain of title.`, 'success', txHash);
-      scanSalesAndDisputes();
+      await refreshRegistrarState();
+      await scanSalesAndDisputes();
     } catch (err: any) {
       addLog(`Approve error: ${formatContractError(err)}`, 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const handleResolveDispute = async (plotId: number, cancelSale: boolean) => {
     if (!inMemoryKey) return;
+    setBusyActionKey(`resolve_${plotId}`);
     try {
       addLog(`Resolving dispute on Plot #${plotId} (Cancel sale: ${cancelSale})...`, 'info');
       const txHash = await callResolveDispute(inMemoryKey as `0x${string}`, plotId, cancelSale);
       await removeDispute(plotId);
       addLog(`Dispute resolved and title freeze lifted.`, 'success', txHash);
-      scanSalesAndDisputes();
+      await refreshRegistrarState();
+      await scanSalesAndDisputes();
     } catch (err: any) {
       addLog(`Resolve dispute error: ${formatContractError(err)}`, 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const handleTamperMap = async () => {
-    if (plots.length === 0) return;
+    if (plots.length === 0 || tamperedPlotId) return;
     const target = plots[0];
     setTamperedPlotId(target.id);
     setOriginalPolygon([...target.polygon]);
+    try {
+      localStorage.setItem(
+        'pp_tamper_backup',
+        JSON.stringify({ plotId: target.id, originalPolygon: target.polygon })
+      );
+    } catch {}
 
     const tampered: [number, number][] = target.polygon.map(([lat, lng]) => [
       lat + 0.0003,
@@ -469,6 +531,9 @@ export const RegistrarPage: React.FC = () => {
         addLog(`DEMO RESTORE: Plot #${target.id} polygon restored to authentic coordinates.`, 'success');
       }
     }
+    try {
+      localStorage.removeItem('pp_tamper_backup');
+    } catch {}
     setTamperedPlotId(null);
     setOriginalPolygon(null);
   };
@@ -478,6 +543,9 @@ export const RegistrarPage: React.FC = () => {
     inFlightDripsRef.current.clear();
     setTamperedPlotId(null);
     setOriginalPolygon(null);
+    try {
+      localStorage.removeItem('pp_tamper_backup');
+    } catch {}
     addLog('Resetting demo registry collections...', 'info');
     await resetDemoData();
     setShowResetConfirm(false);
@@ -887,10 +955,10 @@ export const RegistrarPage: React.FC = () => {
                     <div className="pt-1 flex justify-end">
                       <button
                         onClick={handleRegisterManualPlot}
-                        disabled={!inMemoryKey || !manualOwner.trim()}
+                        disabled={!inMemoryKey || !manualOwner.trim() || !manualSurveyNo.trim() || !manualVillage.trim() || busyActionKey !== null}
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition disabled:opacity-50"
                       >
-                        Register & Tokenize Plot
+                        {busyActionKey === 'manual_reg' ? 'Registering...' : 'Register & Tokenize Plot'}
                       </button>
                     </div>
                   </div>
@@ -964,10 +1032,10 @@ export const RegistrarPage: React.FC = () => {
                     </div>
                     <button
                       onClick={() => handleApproveSale(item.plotId)}
-                      disabled={!inMemoryKey}
+                      disabled={!inMemoryKey || busyActionKey !== null}
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition disabled:opacity-50 whitespace-nowrap shrink-0"
                     >
-                      Approve Deed
+                      {busyActionKey === `approve_${item.plotId}` ? 'Approving...' : 'Approve Deed'}
                     </button>
                   </div>
                 ))}
@@ -1004,17 +1072,17 @@ export const RegistrarPage: React.FC = () => {
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         onClick={() => handleResolveDispute(item.plotId, false)}
-                        disabled={!inMemoryKey}
+                        disabled={!inMemoryKey || busyActionKey !== null}
                         className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium disabled:opacity-50"
                       >
-                        Resolve (Keep Sale)
+                        {busyActionKey === `resolve_${item.plotId}` ? 'Resolving...' : 'Resolve (Keep Sale)'}
                       </button>
                       <button
                         onClick={() => handleResolveDispute(item.plotId, true)}
-                        disabled={!inMemoryKey}
+                        disabled={!inMemoryKey || busyActionKey !== null}
                         className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white rounded-lg text-[11px] font-semibold disabled:opacity-50"
                       >
-                        Resolve (Cancel Sale)
+                        {busyActionKey === `resolve_${item.plotId}` ? 'Resolving...' : 'Resolve (Cancel Sale)'}
                       </button>
                     </div>
                   </div>
@@ -1208,7 +1276,7 @@ export const RegistrarPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleQuickAssignPlot(p, selectedTarget)}
-                                  disabled={!inMemoryKey || !selectedTarget || isBusy}
+                                  disabled={!inMemoryKey || !selectedTarget || busyActionKey !== null}
                                   className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
                                 >
                                   {isBusy ? 'Minting...' : 'Mint to Wallet'}
@@ -1280,7 +1348,7 @@ export const RegistrarPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleManualDrip(w)}
-                          disabled={!inMemoryKey || isDripping}
+                          disabled={!inMemoryKey || busyActionKey !== null}
                           className="px-2.5 py-1 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-lg text-[11px] font-bold transition disabled:opacity-50 inline-flex items-center gap-1"
                         >
                           <Coins className="w-3 h-3" />

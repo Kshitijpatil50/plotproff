@@ -29,6 +29,7 @@ export const ScreenPage: React.FC = () => {
   const [tokenizedCount, setTokenizedCount] = useState<number>(0);
   const [pulsePlotId, setPulsePlotId] = useState<number | null>(null);
   const lastDeedNoRef = React.useRef<bigint>(0n);
+  const pulseTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const unsubPlots = subscribePlots(setPlots);
@@ -36,6 +37,7 @@ export const ScreenPage: React.FC = () => {
     return () => {
       unsubPlots();
       unsubBlocked();
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
     };
   }, []);
 
@@ -50,7 +52,8 @@ export const ScreenPage: React.FC = () => {
         const latest = deedHistory[deedHistory.length - 1];
         if (lastDeedNoRef.current > 0n && latest.deedNo > lastDeedNoRef.current) {
           setPulsePlotId(Number(latest.plotId));
-          setTimeout(() => setPulsePlotId(null), 4500);
+          if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+          pulseTimerRef.current = setTimeout(() => setPulsePlotId(null), 4500);
         }
         lastDeedNoRef.current = latest.deedNo;
       } else {
@@ -96,8 +99,10 @@ export const ScreenPage: React.FC = () => {
     };
   }, [plots]);
 
-  const meUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/me` : '/#/me';
-  const samplePlotUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/plot/1` : '/#/plot/1';
+  const baseAppUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '/';
+  const meUrl = `${baseAppUrl}#/me`;
+  const samplePlotUrl = `${baseAppUrl}#/plot/1`;
 
   const getSurveyForPlot = (plotId: bigint | number) => {
     const p = plots.find((item) => item.id === Number(plotId));

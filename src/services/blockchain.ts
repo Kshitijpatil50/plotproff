@@ -507,6 +507,17 @@ export async function fetchPlotState(plotId: number): Promise<OnChainPlot> {
       };
     } catch (err) {
       console.warn(`Contract read failed for plot ${plotId}:`, err);
+      return {
+        owner: ZERO_ADDRESS,
+        surveyNo: `101/${plotId}`,
+        village: 'Shivajinagar',
+        areaSqm: 650,
+        boundaryHash: ZERO_HASH,
+        frozen: false,
+        exists: false,
+        titleHead: ZERO_HASH,
+        tokenURI: generateCadastreNFTURI(plotId, `101/${plotId}`, 'Shivajinagar', 650, ZERO_ADDRESS),
+      };
     }
   }
 
@@ -552,6 +563,13 @@ export async function fetchSaleState(plotId: number): Promise<OnChainSale> {
       };
     } catch (err) {
       console.warn(`Contract read sales failed for plot ${plotId}:`, err);
+      return {
+        buyer: ZERO_ADDRESS,
+        price: 0n,
+        paid: false,
+        active: false,
+        documentHash: ZERO_HASH,
+      };
     }
   }
 
@@ -659,6 +677,7 @@ export async function fetchDeedHistory(plotId?: number): Promise<DeedRecord[]> {
       return records.sort((a, b) => Number(a.deedNo - b.deedNo));
     } catch (err) {
       console.warn('getLogs DeedRecorded failed:', err);
+      return [];
     }
   }
 
@@ -694,7 +713,7 @@ export function verifyChainOfTitle(
           intact: false,
           brokenAtDeed: deed.deedNo,
           count: deeds.length,
-          error: `Initial deed #1 does not originate from root zero hash.`,
+          error: `Initial deed #${deed.deedNo} for Plot #${plotId} does not originate from root zero hash.`,
         };
       }
     } else {

@@ -115,13 +115,15 @@ function getLocalCollection<T>(key: keyof typeof STORAGE_KEYS): Record<string, T
   }
 }
 
-function setLocalCollection<T>(key: keyof typeof STORAGE_KEYS, val: Record<string, T>) {
-  if (typeof window === 'undefined') return;
+function setLocalCollection<T>(key: keyof typeof STORAGE_KEYS, val: Record<string, T>): boolean {
+  if (typeof window === 'undefined') return true;
   try {
     localStorage.setItem(STORAGE_KEYS[key], JSON.stringify(val));
     notifyLocalListeners(key);
+    return true;
   } catch (err) {
     console.error('Local storage write error:', err);
+    return false;
   }
 }
 
@@ -489,14 +491,19 @@ export function subscribeBlocked(callback: (blockedList: BlockedDoc[]) => void):
 export async function saveDocument(docData: DocumentDoc): Promise<void> {
   const local = getLocalCollection<DocumentDoc>('documents');
   local[docData.hash] = docData;
-  setLocalCollection('documents', local);
+  const savedLocally = setLocalCollection('documents', local);
 
   if (firestoreInstance) {
     try {
       await setDoc(doc(firestoreInstance, 'documents', docData.hash), docData);
     } catch (err) {
       console.warn('Firestore saveDocument failed:', err);
+      if (!savedLocally) {
+        throw new Error('Failed to save document: file exceeds browser storage quota.');
+      }
     }
+  } else if (!savedLocally) {
+    throw new Error('File exceeds browser local storage quota. Please use a smaller document (< 500 KB).');
   }
 }
 
@@ -560,6 +567,7 @@ export async function resetDemoData(): Promise<void> {
       localStorage.removeItem(k);
     });
     localStorage.removeItem(SIMULATOR_CHAIN_KEY);
+    localStorage.removeItem('pp_tamper_backup');
     window.dispatchEvent(new CustomEvent('plotproof:chain-updated'));
   }
 

@@ -26,13 +26,29 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
     return () => window.removeEventListener('keydown', handleKey);
   }, [document, onClose]);
 
+  const decodedText = React.useMemo(() => {
+    if (!document) return '';
+    if (document.text) return document.text;
+    if (document.dataBase64 && (document.mime?.startsWith('text/') || document.name.toLowerCase().endsWith('.txt'))) {
+      try {
+        const bin = atob(document.dataBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  }, [document]);
+
   if (!document) return null;
 
   const isImage = Boolean(document.dataBase64 && document.mime?.startsWith('image/'));
 
   const handleCopyText = () => {
-    if (document.text && navigator.clipboard) {
-      navigator.clipboard.writeText(document.text).then(() => {
+    if (decodedText && navigator.clipboard) {
+      navigator.clipboard.writeText(decodedText).then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }).catch(() => {});
@@ -40,10 +56,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
   };
 
   const handleVerify = () => {
-    if (document.text) {
-      const computed = computeDocumentHash(document.text);
-      setVerifyState(computed.toLowerCase() === document.hash.toLowerCase() ? 'matched' : 'mismatch');
-    } else if (document.dataBase64) {
+    if (document.dataBase64) {
       try {
         const bin = atob(document.dataBase64);
         const bytes = new Uint8Array(bin.length);
@@ -53,6 +66,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
       } catch {
         setVerifyState('mismatch');
       }
+    } else if (document.text) {
+      const computed = computeDocumentHash(document.text);
+      setVerifyState(computed.toLowerCase() === document.hash.toLowerCase() ? 'matched' : 'mismatch');
     }
   };
 
@@ -110,9 +126,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
 
         {/* Document Body */}
         <div className="p-5 overflow-y-auto flex-1 space-y-4">
-          {document.text ? (
+          {decodedText ? (
             <div className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg p-4 font-mono text-xs text-slate-800 dark:text-slate-300 whitespace-pre-wrap leading-relaxed select-text">
-              {document.text}
+              {decodedText}
             </div>
           ) : isImage ? (
             <div className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex justify-center">
@@ -174,7 +190,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({ docume
             Recorded {new Date(document.createdAt).toLocaleDateString()} · By {shortAddress(document.createdBy)}
           </div>
           <div className="flex items-center gap-2">
-            {document.text && (
+            {decodedText && (
               <button
                 onClick={handleCopyText}
                 className="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 whitespace-nowrap"

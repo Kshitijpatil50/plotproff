@@ -18,6 +18,19 @@ interface LeafletMapProps {
   pulsePlotId?: number | null;
 }
 
+function escapeHtml(str: string): string {
+  return str.replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      case "'": return '&#39;';
+      default: return c;
+    }
+  });
+}
+
 export const LeafletMap: React.FC<LeafletMapProps> = ({
   plots = [],
   plotStatuses = {},
@@ -180,8 +193,19 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       drawnPointsRef.current = [];
       setDrawnCount(0);
       layersRef.current.drawGroup?.clearLayers();
+      return;
     }
-  }, [isDrawing]);
+
+    if (highlightPolygon && highlightPolygon.length === 4) {
+      drawnPointsRef.current = highlightPolygon;
+      setDrawnCount(4);
+      layersRef.current.drawGroup?.clearLayers();
+    } else if (!highlightPolygon && drawnPointsRef.current.length === 4) {
+      drawnPointsRef.current = [];
+      setDrawnCount(0);
+      layersRef.current.drawGroup?.clearLayers();
+    }
+  }, [isDrawing, highlightPolygon]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -258,8 +282,8 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
         poly.bindTooltip(
           `<div class="p-1 text-xs">
-            <strong class="text-sm font-bold block">Plot #${p.id} (Survey ${p.surveyNo})</strong>
-            <span class="text-slate-500">${p.village} · ${p.areaSqm} m²</span>
+            <strong class="text-sm font-bold block">Plot #${p.id} (Survey ${escapeHtml(p.surveyNo)})</strong>
+            <span class="text-slate-500">${escapeHtml(p.village)} · ${p.areaSqm} m²</span>
             <div class="mt-1 font-semibold" style="color: ${color}">${statusLabel}</div>
           </div>`,
           { direction: 'top', sticky: true }

@@ -119,11 +119,17 @@ export const MePage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [sellModalPlot, disputeModalPlotId]);
 
+  const balanceSeqRef = React.useRef(0);
+  const plotsRefreshSeqRef = React.useRef(0);
+
   const refreshBalance = async () => {
     if (!burner) return;
+    const seq = ++balanceSeqRef.current;
     const addr = burner.account.address as Address;
     const b = await fetchBalance(addr);
-    setBalance(b);
+    if (seq === balanceSeqRef.current) {
+      setBalance(b);
+    }
   };
 
   useEffect(() => {
@@ -150,9 +156,15 @@ export const MePage: React.FC = () => {
   }, [burner, walletsLoaded, allWallets]);
 
   const refreshPlotsState = async () => {
-    if (!burner || plots.length === 0) return;
-    const myAddr = burner.account.address.toLowerCase();
+    if (!burner) return;
+    const seq = ++plotsRefreshSeqRef.current;
+    if (plots.length === 0) {
+      setMyPlots([]);
+      setIncomingOffers([]);
+      return;
+    }
 
+    const myAddr = burner.account.address.toLowerCase();
     const ownedList: Array<{ doc: PlotDoc; onChain: OnChainPlot; sale: OnChainSale }> = [];
     const offersList: Array<{ plotId: number; doc: PlotDoc; sale: OnChainSale }> = [];
 
@@ -175,15 +187,15 @@ export const MePage: React.FC = () => {
       }
     }
 
-    setMyPlots(ownedList);
-    setIncomingOffers(offersList);
+    if (seq === plotsRefreshSeqRef.current) {
+      setMyPlots(ownedList);
+      setIncomingOffers(offersList);
+    }
   };
 
   useEffect(() => {
     if (!burner) return;
-    if (plots.length > 0) {
-      refreshPlotsState();
-    }
+    refreshPlotsState();
     const unsubChain = subscribeChainUpdates(() => {
       refreshBalance();
       refreshPlotsState();
@@ -207,6 +219,8 @@ export const MePage: React.FC = () => {
 
   const handleSwitchProfile = (privateKey: `0x${string}`) => {
     const switched = switchBurnerProfile(privateKey);
+    setMyPlots([]);
+    setIncomingOffers([]);
     setBurner(switched);
     setProfiles(getBurnerProfiles());
     setIsEditingNick(false);
@@ -217,6 +231,8 @@ export const MePage: React.FC = () => {
 
   const handleCreateNewProfile = () => {
     const created = createNewBurnerProfile();
+    setMyPlots([]);
+    setIncomingOffers([]);
     setBurner(created);
     setProfiles(getBurnerProfiles());
     setIsEditingNick(false);
@@ -287,9 +303,14 @@ export const MePage: React.FC = () => {
     }
 
     const trimmedPrice = sellPriceMon.trim();
-    const numPrice = Number(trimmedPrice);
-    if (!trimmedPrice || isNaN(numPrice) || numPrice <= 0) {
-      setTxNotice({ type: 'error', msg: 'Enter a valid positive sale price in MON.' });
+    let priceWei = 0n;
+    try {
+      priceWei = parseEther(trimmedPrice);
+    } catch {
+      priceWei = 0n;
+    }
+    if (priceWei <= 0n || priceWei > (1n << 128n) - 1n) {
+      setTxNotice({ type: 'error', msg: 'Enter a valid positive sale price in MON (up to 18 decimals).' });
       return;
     }
 
@@ -297,7 +318,6 @@ export const MePage: React.FC = () => {
     setTxNotice(null);
 
     try {
-      const priceWei = parseEther(trimmedPrice);
       const sellerNick = nickname || shortAddress(burner.account.address);
       const buyerDoc = allWallets[trimmedBuyer.toLowerCase()];
       const buyerNick = buyerDoc ? buyerDoc.nick : shortAddress(trimmedBuyer);
@@ -501,7 +521,16 @@ export const MePage: React.FC = () => {
     Boolean(burner && trimmedSellBuyer) &&
     trimmedSellBuyer.toLowerCase() === burner?.account.address.toLowerCase();
   const isValidBuyerAddr = /^0x[a-fA-F0-9]{40}$/.test(trimmedSellBuyer);
-  const isValidSalePrice = Boolean(sellPriceMon.trim()) && !isNaN(Number(sellPriceMon.trim())) && Number(sellPriceMon.trim()) > 0;
+  const trimmedSellPrice = sellPriceMon.trim();
+  let isValidSalePrice = false;
+  try {
+    if (trimmedSellPrice && !/[eE]/.test(trimmedSellPrice)) {
+      const parsed = parseEther(trimmedSellPrice);
+      isValidSalePrice = parsed > 0n && parsed <= (1n << 128n) - 1n;
+    }
+  } catch {
+    isValidSalePrice = false;
+  }
 
   return (
     <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -516,19 +545,41 @@ export const MePage: React.FC = () => {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {isEditingNick ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveNickname();
+                      if (e.key === 'Escape') {
+                        const existing = burner ? allWallets[burner.account.address.toLowerCase()] : undefined;
+                        if (existing) setNickname(existing.nick);
+                        setIsEditingNick(false);
+                      }
+                    }}
                     className="bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-semibold"
                     placeholder="Trader alias"
+                    autoFocus
                   />
                   <button
+                    type="button"
                     onClick={handleSaveNickname}
-                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
+                    disabled={!nickname.trim()}
+                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
                   >
                     Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const existing = burner ? allWallets[burner.account.address.toLowerCase()] : undefined;
+                      if (existing) setNickname(existing.nick);
+                      setIsEditingNick(false);
+                    }}
+                    className="px-2 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium"
+                  >
+                    Cancel
                   </button>
                 </div>
               ) : (
@@ -620,7 +671,7 @@ export const MePage: React.FC = () => {
             </div>
             {!isDripped && balance === 0n && (
               <div className="flex items-center gap-1.5 text-[11px] text-yellow-700 dark:text-yellow-400 mt-1">
-                <Clock className="w-3 h-3 animate-spin" />
+                <Clock className="w-3 h-3 shrink-0" />
                 <span>Awaiting starter MON drip</span>
               </div>
             )}
@@ -987,6 +1038,11 @@ export const MePage: React.FC = () => {
                   className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-emerald-500"
                   placeholder="0.01"
                 />
+                {trimmedSellPrice.length > 0 && !isValidSalePrice && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    Enter a positive decimal MON price (e.g. 0.05, max 18 decimals).
+                  </p>
+                )}
               </div>
 
               <div className="p-3.5 bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
@@ -1015,6 +1071,13 @@ export const MePage: React.FC = () => {
                           const file = e.target.files?.[0];
                           e.target.value = '';
                           if (file) {
+                            if (file.size > 512 * 1024) {
+                              setTxNotice({
+                                type: 'error',
+                                msg: 'Custom agreement file must be 512 KB or smaller.',
+                              });
+                              return;
+                            }
                             const buf = await file.arrayBuffer();
                             setCustomSaleDoc({
                               name: file.name,
