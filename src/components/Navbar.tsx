@@ -9,14 +9,18 @@ import {
   ExternalLink,
   X,
   Check,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { CONTRACT_ADDRESS, DEPLOY_BLOCK, MONAD_TESTNET } from '../config';
+import { useTheme } from '../context/ThemeContext';
 
 interface NavbarProps {
   currentRoute: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
+  const { theme, toggleTheme } = useTheme();
   const [showSettings, setShowSettings] = useState(false);
   const [contractInput, setContractInput] = useState(
     typeof window !== 'undefined' ? localStorage.getItem('pp_contract_address') || CONTRACT_ADDRESS : CONTRACT_ADDRESS
@@ -52,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 text-slate-100 no-print">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 no-print transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Logo */}
           <a href="#/plot/1" className="flex items-center space-x-3 group">
@@ -61,14 +65,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-white text-base tracking-tight font-sans">
+                <span className="font-extrabold text-slate-900 dark:text-white text-base tracking-tight font-sans">
                   PlotProof
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
                   Monad
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 -mt-0.5 hidden sm:block">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-0.5 hidden sm:block">
                 Cadastre & Title Deed Registry
               </p>
             </div>
@@ -85,8 +89,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                   href={item.href}
                   className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                     active
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-transparent'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -96,11 +100,27 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
             })}
           </nav>
 
-          {/* Right Action: Settings */}
+          {/* Right Actions: Theme Toggle & Settings */}
           <div className="flex items-center space-x-2">
             <button
+              onClick={toggleTheme}
+              className="flex items-center space-x-1.5 px-2.5 py-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-700" />
+              )}
+              <span className="hidden sm:inline text-xs font-semibold">
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </span>
+            </button>
+
+            <button
               onClick={() => setShowSettings(true)}
-              className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition border border-slate-800 hover:border-slate-700"
+              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
               title="Chain Settings & Contract Address"
             >
               <Settings className="w-4 h-4" />
@@ -110,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
       </header>
 
       {/* Mobile Bottom Navigation Dock */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-3 py-2 flex items-center justify-around no-print">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-around no-print transition-colors duration-200">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const active = isLinkActive(item.href);
@@ -119,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center py-1 px-2.5 rounded-xl text-[10px] font-semibold transition ${
-                active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+                active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <Icon className="w-5 h-5 mb-0.5" />
@@ -131,16 +151,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
 
       {/* Settings Modal */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-slate-100">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center space-x-2">
-                <Settings className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-bold text-base text-white">Monad Testnet Configuration</h3>
+                <Settings className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">Monad Testnet Configuration</h3>
               </div>
               <button
                 onClick={() => setShowSettings(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -148,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
 
             <div className="space-y-4 py-4 text-xs">
               <div>
-                <label className="block text-slate-400 font-medium mb-1">
+                <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
                   Contract Address (on Monad Testnet)
                 </label>
                 <input
@@ -156,15 +176,15 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                   value={contractInput}
                   onChange={(e) => setContractInput(e.target.value)}
                   placeholder="0x_PLACEHOLDER"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono text-xs focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-emerald-500"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Default placeholder runs the instant local simulator. Paste your deployed contract address here or in <code className="text-emerald-400">src/config.ts</code>.
+                  Default placeholder runs the instant local simulator. Paste your deployed contract address here or in <code className="text-emerald-600 dark:text-emerald-400">src/config.ts</code>.
                 </p>
               </div>
 
               <div>
-                <label className="block text-slate-400 font-medium mb-1">
+                <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
                   Deployment Block Number
                 </label>
                 <input
@@ -172,21 +192,21 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                   value={deployBlockInput}
                   onChange={(e) => setDeployBlockInput(e.target.value)}
                   placeholder="0"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono text-xs focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-emerald-500"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Used by <code className="text-emerald-400">getLogs</code> to quickly fetch historical DeedRecorded events without rate limits.
+                  Used by <code className="text-emerald-600 dark:text-emerald-400">getLogs</code> to quickly fetch historical DeedRecorded events without rate limits.
                 </p>
               </div>
 
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1 text-slate-400">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1 text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between">
                   <span>Chain ID:</span>
-                  <span className="font-mono text-slate-200">10143 (Monad Testnet)</span>
+                  <span className="font-mono text-slate-900 dark:text-slate-200">10143 (Monad Testnet)</span>
                 </div>
                 <div className="flex justify-between">
                   <span>RPC Endpoint:</span>
-                  <span className="font-mono text-slate-200">https://testnet-rpc.monad.xyz</span>
+                  <span className="font-mono text-slate-900 dark:text-slate-200">https://testnet-rpc.monad.xyz</span>
                 </div>
                 <div className="flex justify-between items-center pt-1">
                   <span>Block Explorer:</span>
@@ -194,7 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
                     href={MONAD_TESTNET.blockExplorers.default.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-emerald-400 hover:underline flex items-center space-x-1"
+                    className="text-emerald-600 dark:text-emerald-400 hover:underline flex items-center space-x-1"
                   >
                     <span>MonadVision</span>
                     <ExternalLink className="w-3 h-3" />
@@ -203,17 +223,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute }) => {
               </div>
 
               {savedNotice && (
-                <div className="p-2.5 bg-emerald-950/60 border border-emerald-800 rounded-xl text-emerald-400 flex items-center space-x-2">
+                <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-700 dark:text-emerald-400 flex items-center space-x-2">
                   <Check className="w-4 h-4" />
                   <span>Configuration saved! Reloading application...</span>
                 </div>
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-800 flex justify-end space-x-2">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end space-x-2">
               <button
                 onClick={() => setShowSettings(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium text-xs transition"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition"
               >
                 Cancel
               </button>

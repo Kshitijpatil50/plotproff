@@ -458,35 +458,35 @@ export const RegistrarPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Station Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-md dark:shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="flex items-center space-x-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
             <Landmark className="w-8 h-8" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-xl font-black text-white">Cadastral Registrar Witness Station</h2>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono">
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">Cadastral Registrar Witness Station</h2>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20 font-mono">
                 Notary Console
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Attests official title deeds, authorizes escrow transfers, and executes autonomous drips.
             </p>
           </div>
         </div>
 
         {/* Balance & Warning */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-center min-w-[220px]">
-          <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+        <div className="bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-center min-w-[220px]">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">
             Registrar MON Balance
           </span>
           <div className="flex items-baseline space-x-1 mt-0.5">
-            <span className="text-2xl font-black text-white font-mono">{formatMon(balance)}</span>
-            <span className="text-xs font-bold text-amber-400 font-mono">MON</span>
+            <span className="text-2xl font-black text-slate-900 dark:text-white font-mono">{formatMon(balance)}</span>
+            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-mono">MON</span>
           </div>
           {balance < 12000000000000000000n && balance > 0n && (
-            <p className="text-[11px] text-amber-400 mt-1 flex items-center space-x-1">
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center space-x-1">
               <AlertTriangle className="w-3 h-3" />
               <span>Low balance alert (&lt;12 MON)</span>
             </p>
@@ -495,13 +495,13 @@ export const RegistrarPage: React.FC = () => {
       </div>
 
       {/* Registrar Private Key Input Card (Kept strictly in memory) */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+      <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
         <div className="flex items-center space-x-2">
-          <Key className="w-5 h-5 text-amber-400" />
-          <h3 className="text-base font-extrabold text-white">Registrar Private Key Authentication</h3>
+          <Key className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Registrar Private Key Authentication</h3>
         </div>
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Kept strictly in component memory for this session only. Never saved in localStorage, never transmitted to Firestore, and never logged.
         </p>
 
@@ -512,7 +512,7 @@ export const RegistrarPage: React.FC = () => {
               value={inMemoryKey}
               onChange={(e) => setInMemoryKey(e.target.value.trim())}
               placeholder="0x... (throwaway testnet private key)"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-amber-500"
             />
           </div>
           <div className="md:col-span-3 flex items-center space-x-2">
@@ -521,7 +521,7 @@ export const RegistrarPage: React.FC = () => {
                 // Generate a quick random throwaway testnet key for testing
                 setInMemoryKey('0x4f3edf983ac636a65a842ce7c78d9aa706d3b113bce9c46f30d7d21715b23b1d');
               }}
-              className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition"
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded-xl text-xs font-semibold transition"
             >
               Load Demo Key
             </button>
@@ -529,15 +529,15 @@ export const RegistrarPage: React.FC = () => {
         </div>
 
         {registrarAddress && !keyError && (
-          <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 rounded-xl text-xs text-emerald-300 flex items-center space-x-2">
-            <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 flex items-center space-x-2">
+            <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
             <span>Authenticated Registrar Address: <strong className="font-mono">{registrarAddress}</strong></span>
           </div>
         )}
 
         {keyError && (
-          <div className="p-3 bg-red-950/60 border border-red-800/80 rounded-xl text-xs text-red-300 flex items-center space-x-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+          <div className="p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 rounded-xl text-xs text-red-800 dark:text-red-300 flex items-center space-x-2">
+            <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
             <span>{keyError}</span>
           </div>
         )}
@@ -548,26 +548,26 @@ export const RegistrarPage: React.FC = () => {
         {/* Left Column (7 cols): Automation Controls & Actions */}
         <div className="lg:col-span-7 space-y-6">
           {/* Autonomous Drip & Auto-Assign Loop */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Coins className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-base font-extrabold text-white">Autonomous Drip & Assign Loop</h3>
+                <Coins className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Autonomous Drip & Assign Loop</h3>
               </div>
-              <span className="text-xs font-mono text-slate-400">Drips sent: {dripCount}</span>
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Drips sent: {dripCount}</span>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               Watches registered trader wallets. Sequentially sends 0.3 MON starter funds, registers an unassigned plot on Monad as an NFT deed, and marks the wallet as dripped.
             </p>
 
-            <div className="flex items-center space-x-2 text-xs text-slate-300">
+            <div className="flex items-center space-x-2 text-xs text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 id="autoAssign"
                 checked={autoAssignPlot}
                 onChange={(e) => setAutoAssignPlot(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0"
+                className="rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-emerald-600 dark:text-emerald-500 focus:ring-0"
               />
               <label htmlFor="autoAssign" className="cursor-pointer">
                 Auto-assign unassigned cadastre plot to funded trader
@@ -599,20 +599,20 @@ export const RegistrarPage: React.FC = () => {
 
               <button
                 onClick={handleSeedPlots}
-                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5"
+                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded-xl text-xs font-semibold transition flex items-center space-x-1.5"
               >
-                <Sparkles className="w-4 h-4 text-emerald-400" />
+                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Seed 12 Demo Plots</span>
               </button>
             </div>
           </div>
 
           {/* Manual 4-Corner Surveyor Tool */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Edit3 className="w-5 h-5 text-blue-400" />
-                <h3 className="text-base font-extrabold text-white">Manual 4-Corner Cadastre Survey</h3>
+                <Edit3 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Manual 4-Corner Cadastre Survey</h3>
               </div>
               <button
                 onClick={() => {
@@ -621,7 +621,7 @@ export const RegistrarPage: React.FC = () => {
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   isManualDrawing
-                    ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                    ? 'bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30'
                     : 'bg-blue-600 hover:bg-blue-500 text-white'
                 }`}
               >
@@ -638,34 +638,34 @@ export const RegistrarPage: React.FC = () => {
                 />
 
                 {manualPolygon.length === 4 && (
-                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3 text-xs">
+                  <div className="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-slate-400 block mb-1">Survey Number</label>
+                        <label className="text-slate-600 dark:text-slate-400 block mb-1">Survey Number</label>
                         <input
                           type="text"
                           value={manualSurveyNo}
                           onChange={(e) => setManualSurveyNo(e.target.value)}
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-slate-400 block mb-1">Village / Sector</label>
+                        <label className="text-slate-600 dark:text-slate-400 block mb-1">Village / Sector</label>
                         <input
                           type="text"
                           value={manualVillage}
                           onChange={(e) => setManualVillage(e.target.value)}
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-slate-400 block mb-1">Assign Initial Owner</label>
+                      <label className="text-slate-600 dark:text-slate-400 block mb-1">Assign Initial Owner</label>
                       <select
                         value={manualOwner}
                         onChange={(e) => setManualOwner(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white font-mono"
                       >
                         <option value="">-- Choose Trader Wallet --</option>
                         {Object.values(wallets).map((w) => (
@@ -692,16 +692,16 @@ export const RegistrarPage: React.FC = () => {
           </div>
 
           {/* Hackathon Demo: Tamper with Map in Firestore & Reset */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-extrabold text-white">Hackathon Demonstrations & Reset</h3>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Hackathon Demonstrations & Reset</h3>
 
             <div className="flex flex-wrap items-center gap-3">
               {!tamperedPlotId ? (
                 <button
                   onClick={handleTamperMap}
-                  className="px-4 py-2 bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 rounded-xl text-xs font-bold transition flex items-center space-x-1.5"
+                  className="px-4 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/80 dark:hover:bg-red-900 border border-red-200 dark:border-red-500/50 text-red-700 dark:text-red-200 rounded-xl text-xs font-bold transition flex items-center space-x-1.5"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                   <span>Demo: Tamper with Map</span>
                 </button>
               ) : (
@@ -716,9 +716,9 @@ export const RegistrarPage: React.FC = () => {
 
               <button
                 onClick={() => setShowResetConfirm(true)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent rounded-xl text-xs font-semibold transition flex items-center space-x-1.5"
               >
-                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                 <span>Reset Demo Data</span>
               </button>
             </div>
@@ -728,9 +728,9 @@ export const RegistrarPage: React.FC = () => {
         {/* Right Column (5 cols): Ready Sales, Disputed Plots, Live Console */}
         <div className="lg:col-span-5 space-y-6">
           {/* Ready to Approve Sales */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-md dark:shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-white uppercase tracking-wider">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                 Ready for Witness Attestation ({readySales.length})
               </h3>
             </div>
@@ -742,11 +742,11 @@ export const RegistrarPage: React.FC = () => {
                 {readySales.map((item) => (
                   <div
                     key={item.plotId}
-                    className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
+                    className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between text-xs"
                   >
                     <div>
-                      <div className="font-bold text-white">Plot #{item.plotId} (Survey {item.doc.surveyNo})</div>
-                      <div className="text-slate-400">Buyer: {shortAddress(item.sale.buyer)} · {formatMon(item.sale.price)} MON</div>
+                      <div className="font-bold text-slate-900 dark:text-white">Plot #{item.plotId} (Survey {item.doc.surveyNo})</div>
+                      <div className="text-slate-500 dark:text-slate-400">Buyer: {shortAddress(item.sale.buyer)} · {formatMon(item.sale.price)} MON</div>
                     </div>
                     <button
                       onClick={() => handleApproveSale(item.plotId)}
@@ -762,8 +762,8 @@ export const RegistrarPage: React.FC = () => {
           </div>
 
           {/* Disputed Plots List */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-xl">
-            <h3 className="text-sm font-extrabold text-white uppercase tracking-wider">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-md dark:shadow-xl">
+            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
               Disputed Plots ({disputedPlots.length})
             </h3>
 
@@ -774,18 +774,18 @@ export const RegistrarPage: React.FC = () => {
                 {disputedPlots.map((item) => (
                   <div
                     key={item.plotId}
-                    className="p-3 bg-red-950/40 border border-red-800/60 rounded-xl space-y-2 text-xs"
+                    className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl space-y-2 text-xs"
                   >
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-white">Plot #{item.plotId} · {item.doc.surveyNo}</span>
-                      <span className="text-[10px] text-red-400 font-mono">FROZEN</span>
+                      <span className="font-bold text-slate-900 dark:text-white">Plot #{item.plotId} · {item.doc.surveyNo}</span>
+                      <span className="text-[10px] text-red-700 dark:text-red-400 font-mono">FROZEN</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 italic">"{item.dispute.reason}"</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 italic">"{item.dispute.reason}"</p>
                     <div className="flex space-x-2 pt-1">
                       <button
                         onClick={() => handleResolveDispute(item.plotId, false)}
                         disabled={!inMemoryKey}
-                        className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-semibold"
+                        className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded-lg text-[11px] font-semibold"
                       >
                         Resolve (Keep Sale)
                       </button>
@@ -804,28 +804,28 @@ export const RegistrarPage: React.FC = () => {
           </div>
 
           {/* Live Operations Console */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-md dark:shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-white uppercase tracking-wider">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                 Live Operations Audit Console
               </h3>
               <span className="text-[11px] text-slate-500 font-mono">Real-time</span>
             </div>
 
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 h-64 overflow-y-auto font-mono text-[11px] space-y-2 scrollbar-thin">
+            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 h-64 overflow-y-auto font-mono text-[11px] space-y-2 scrollbar-thin">
               {logs.length === 0 ? (
-                <span className="text-slate-600">Operations log idle.</span>
+                <span className="text-slate-400 dark:text-slate-600">Operations log idle.</span>
               ) : (
                 logs.map((log) => (
                   <div key={log.id} className="leading-tight">
-                    <span className="text-slate-500 mr-2">[{log.time}]</span>
+                    <span className="text-slate-400 dark:text-slate-500 mr-2">[{log.time}]</span>
                     <span
                       className={
                         log.type === 'success'
-                          ? 'text-emerald-400'
+                          ? 'text-emerald-700 dark:text-emerald-400'
                           : log.type === 'error'
-                          ? 'text-red-400'
-                          : 'text-slate-300'
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-slate-700 dark:text-slate-300'
                       }
                     >
                       {log.msg}
@@ -835,7 +835,7 @@ export const RegistrarPage: React.FC = () => {
                         href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${log.txHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-400 hover:underline ml-2 inline-flex items-center space-x-0.5"
+                        className="text-blue-600 dark:text-blue-400 hover:underline ml-2 inline-flex items-center space-x-0.5"
                       >
                         <span>tx</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -851,19 +851,19 @@ export const RegistrarPage: React.FC = () => {
 
       {/* Reset Confirmation Modal */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100 space-y-4">
-            <div className="flex items-center space-x-2 text-red-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4">
+            <div className="flex items-center space-x-2 text-red-600 dark:text-red-400">
               <AlertTriangle className="w-6 h-6" />
-              <h3 className="font-extrabold text-base text-white">Reset Demo Collections?</h3>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Reset Demo Collections?</h3>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               This will clear the off-chain demo collections (plots, wallets, disputes, blocked, documents) because the contract was redeployed. 12 fresh unassigned demo plots will be seeded.
             </p>
             <div className="flex justify-end space-x-2 pt-2">
               <button
                 onClick={() => setShowResetConfirm(false)}
-                className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>

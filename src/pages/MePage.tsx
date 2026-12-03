@@ -414,9 +414,9 @@ export const MePage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Trader Profile Header Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div className="bg-white dark:bg-gradient-to-r dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-md dark:shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="flex items-center space-x-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl font-mono shadow-inner">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-xl font-mono shadow-inner">
             {nickname.slice(0, 2).toUpperCase() || 'TR'}
           </div>
 
@@ -428,7 +428,7 @@ export const MePage: React.FC = () => {
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-sm text-white focus:outline-none focus:border-emerald-500 font-bold"
+                    className="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-bold"
                     placeholder="Enter nickname"
                   />
                   <button
@@ -440,23 +440,23 @@ export const MePage: React.FC = () => {
                 </div>
               ) : (
                 <div className="flex items-center space-x-2">
-                  <h2 className="text-xl font-extrabold text-white">{nickname || 'Trader'}</h2>
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{nickname || 'Trader'}</h2>
                   <button
                     onClick={() => setIsEditingNick(true)}
-                    className="text-xs text-slate-400 hover:text-emerald-400 underline font-medium"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline font-medium"
                   >
                     Edit
                   </button>
                 </div>
               )}
 
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
+              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
                 Burner Wallet
               </span>
             </div>
 
             <div className="flex items-center space-x-2 mt-1">
-              <span className="font-mono text-xs text-slate-400">
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                 {shortAddress(burner?.account.address)}
               </span>
               <button
@@ -467,29 +467,29 @@ export const MePage: React.FC = () => {
                     setTimeout(() => setCopiedAddr(false), 2000);
                   }
                 }}
-                className="text-slate-500 hover:text-slate-300"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                 title="Copy full address"
               >
-                {copiedAddr ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedAddr ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
         </div>
 
         {/* Monad Balance */}
-        <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 flex items-center justify-between sm:justify-start sm:space-x-4 min-w-[220px]">
+        <div className="bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 flex items-center justify-between sm:justify-start sm:space-x-4 min-w-[220px]">
           <div>
-            <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block font-semibold">
               Native Monad Balance
             </span>
             <div className="flex items-baseline space-x-1 mt-0.5">
-              <span className="text-2xl font-black text-white font-mono">{formatMon(balance)}</span>
-              <span className="text-xs font-bold text-emerald-400 font-mono">MON</span>
+              <span className="text-2xl font-black text-slate-900 dark:text-white font-mono">{formatMon(balance)}</span>
+              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">MON</span>
             </div>
           </div>
 
           {!isDripped && balance === 0n && (
-            <div className="flex items-center space-x-1.5 text-xs text-amber-400 bg-amber-950/60 border border-amber-800/60 px-2.5 py-1 rounded-lg">
+            <div className="flex items-center space-x-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
               <Clock className="w-3.5 h-3.5 animate-spin" />
               <span>Waiting for starter MON...</span>
             </div>
@@ -502,19 +502,19 @@ export const MePage: React.FC = () => {
         <div
           className={`p-4 rounded-xl border flex items-start justify-between gap-3 ${
             txNotice.type === 'success'
-              ? 'bg-emerald-950/80 border-emerald-500/60 text-emerald-200'
+              ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-500/60 text-emerald-900 dark:text-emerald-200'
               : txNotice.type === 'blocked'
-              ? 'bg-red-950/90 border-red-500 text-red-200 animate-pulse'
-              : 'bg-red-950/60 border-red-500/60 text-red-200'
+              ? 'bg-red-50 dark:bg-red-950/90 border-red-300 dark:border-red-500 text-red-900 dark:text-red-200 animate-pulse'
+              : 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-500/60 text-red-900 dark:text-red-200'
           }`}
         >
           <div className="flex items-start space-x-3">
             {txNotice.type === 'success' ? (
-              <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+              <Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
             ) : txNotice.type === 'blocked' ? (
-              <AlertOctagon className="w-6 h-6 text-red-400 flex-shrink-0 mt-0.5" />
+              <AlertOctagon className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
             ) : (
-              <XCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
             )}
             <div>
               <p className="text-sm font-semibold">{txNotice.msg}</p>
@@ -523,7 +523,7 @@ export const MePage: React.FC = () => {
                   href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${txNotice.txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-emerald-400 underline font-mono mt-1 inline-flex items-center space-x-1"
+                  className="text-xs text-emerald-700 dark:text-emerald-400 underline font-mono mt-1 inline-flex items-center space-x-1"
                 >
                   <span>View on MonadVision</span>
                   <ExternalLink className="w-3 h-3" />
@@ -533,7 +533,7 @@ export const MePage: React.FC = () => {
           </div>
           <button
             onClick={() => setTxNotice(null)}
-            className="text-slate-400 hover:text-white"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
             ×
           </button>
@@ -542,10 +542,10 @@ export const MePage: React.FC = () => {
 
       {/* Incoming Offers (Escrow Payments Required) */}
       {incomingOffers.length > 0 && (
-        <div className="bg-slate-900 border border-amber-500/30 rounded-2xl p-6 space-y-4 shadow-xl">
+        <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/30 rounded-2xl p-6 space-y-4 shadow-md dark:shadow-xl">
           <div className="flex items-center space-x-2">
-            <Coins className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-extrabold text-white">
+            <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
               Incoming Land Purchase Offers ({incomingOffers.length})
             </h3>
           </div>
@@ -557,18 +557,18 @@ export const MePage: React.FC = () => {
               return (
                 <div
                   key={item.plotId}
-                  className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-center space-x-2">
-                      <span className="font-bold text-white text-sm">
+                      <span className="font-bold text-slate-900 dark:text-white text-sm">
                         Plot #{item.plotId} · Survey {item.doc.surveyNo}
                       </span>
-                      <span className="text-xs text-amber-400 bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 rounded font-mono">
+                      <span className="text-xs text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 rounded font-mono">
                         {formatMon(item.sale.price)} MON
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {alreadyPaid
                         ? 'Deposit received in escrow vault. Awaiting Registrar witness approval.'
                         : 'Sale agreement signed. Deposit exact MON into contract vault to secure deed.'}
@@ -578,7 +578,7 @@ export const MePage: React.FC = () => {
                   <div className="flex items-center space-x-2">
                     <a
                       href={`#/plot/${item.plotId}`}
-                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold"
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded-xl text-xs font-semibold"
                     >
                       View Plot
                     </a>
@@ -604,18 +604,18 @@ export const MePage: React.FC = () => {
       {/* "My Plots" Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold text-white">
+          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
             My Registered Land Tokens ({myPlots.length})
           </h3>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             Cryptographically verified ERC-721 cadastre deeds
           </span>
         </div>
 
         {myPlots.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center space-y-3">
-            <ShieldAlert className="w-12 h-12 text-slate-600 mx-auto" />
-            <h4 className="text-base font-bold text-slate-300">No plots assigned yet</h4>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3 shadow-sm">
+            <ShieldAlert className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
+            <h4 className="text-base font-bold text-slate-700 dark:text-slate-300">No plots assigned yet</h4>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               If the Registrar station is running, your burner wallet will automatically receive 0.3 MON starter funds and an auto-assigned parcel from the cadastre grid.
             </p>
@@ -629,7 +629,7 @@ export const MePage: React.FC = () => {
               return (
                 <div
                   key={doc.id}
-                  className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 shadow-xl space-y-4 flex flex-col justify-between"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl p-5 shadow-md dark:shadow-xl space-y-4 flex flex-col justify-between"
                 >
                   {/* Small NFT Card Top */}
                   <NFTCard
@@ -644,28 +644,28 @@ export const MePage: React.FC = () => {
 
                   {/* Status Indicator */}
                   <div className="text-xs flex items-center justify-between pt-1">
-                    <span className="text-slate-400">Status:</span>
+                    <span className="text-slate-500 dark:text-slate-400">Status:</span>
                     {isFrozen ? (
-                      <span className="text-red-400 font-bold bg-red-950/60 px-2 py-0.5 rounded border border-red-800">
+                      <span className="text-red-700 dark:text-red-400 font-bold bg-red-50 dark:bg-red-950/60 px-2 py-0.5 rounded border border-red-200 dark:border-red-800">
                         Disputed · Frozen
                       </span>
                     ) : hasActiveSale ? (
-                      <span className="text-amber-400 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800">
+                      <span className="text-amber-800 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
                         Sale Active ({formatMon(sale.price)} MON) {sale.paid ? '· Escrow Paid' : ''}
                       </span>
                     ) : (
-                      <span className="text-emerald-400 font-bold bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                         Clear Title
                       </span>
                     )}
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
                     <div className="grid grid-cols-2 gap-2">
                       <a
                         href={`#/plot/${doc.id}`}
-                        className="py-2 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition"
+                        className="py-2 text-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition"
                       >
                         Inspect Deed
                       </a>
@@ -682,7 +682,7 @@ export const MePage: React.FC = () => {
                         <button
                           onClick={() => handleCancelSale(doc.id)}
                           disabled={isTxPending}
-                          className="py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition disabled:opacity-50"
+                          className="py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition disabled:opacity-50"
                         >
                           Cancel Sale
                         </button>
@@ -694,10 +694,10 @@ export const MePage: React.FC = () => {
                       <button
                         onClick={() => handleDoubleSaleChallenge(doc.id, doc.surveyNo)}
                         disabled={isTxPending}
-                        className="w-full py-2 bg-red-950/60 hover:bg-red-900/60 border border-red-500/40 text-red-300 rounded-xl text-xs font-extrabold transition flex items-center justify-center space-x-1.5"
+                        className="w-full py-2 bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-500/40 text-red-700 dark:text-red-300 rounded-xl text-xs font-extrabold transition flex items-center justify-center space-x-1.5"
                         title="Intentionally trigger contract SaleActive revert"
                       >
-                        <AlertOctagon className="w-3.5 h-3.5 text-red-400" />
+                        <AlertOctagon className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                         <span>Try to sell again (Double-Sale Challenge)</span>
                       </button>
                     )}
@@ -709,7 +709,7 @@ export const MePage: React.FC = () => {
                           setDisputeModalPlotId(doc.id);
                           setDisputeReason('Boundary peg encroachment by adjacent property owner.');
                         }}
-                        className="w-full py-1.5 text-slate-500 hover:text-red-400 text-[11px] font-medium transition text-center"
+                        className="w-full py-1.5 text-slate-500 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-medium transition text-center"
                       >
                         Raise Title Dispute
                       </button>
@@ -724,15 +724,15 @@ export const MePage: React.FC = () => {
 
       {/* Sell Modal */}
       {sellModalPlot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-slate-100 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-extrabold text-base text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
                 Propose Sale Agreement · Survey {sellModalPlot.surveyNo}
               </h3>
               <button
                 onClick={() => setSellModalPlot(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 ×
               </button>
@@ -740,11 +740,11 @@ export const MePage: React.FC = () => {
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1 font-medium">Select Buyer</label>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">Select Buyer</label>
                 <select
                   value={sellBuyerAddr}
                   onChange={(e) => setSellBuyerAddr(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
                 >
                   <option value="">-- Choose Buyer --</option>
                   {Object.values(allWallets)
@@ -758,21 +758,21 @@ export const MePage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1 font-medium">Agreed Escrow Price (MON)</label>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">Agreed Escrow Price (MON)</label>
                 <input
                   type="text"
                   value={sellPriceMon}
                   onChange={(e) => setSellPriceMon(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
                   placeholder="0.01"
                 />
               </div>
 
               {/* Agreement Document Preview */}
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-300">Title Conveyance Agreement</span>
-                  <label className="text-emerald-400 hover:underline cursor-pointer flex items-center space-x-1">
+                  <span className="font-bold text-slate-700 dark:text-slate-300">Title Conveyance Agreement</span>
+                  <label className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center space-x-1">
                     <Upload className="w-3 h-3" />
                     <span>Upload PDF/Custom Doc</span>
                     <input
@@ -793,21 +793,21 @@ export const MePage: React.FC = () => {
                 </div>
 
                 {customSaleDoc ? (
-                  <p className="text-[11px] text-emerald-300 font-mono">
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
                     Custom document attached: {customSaleDoc.name}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-slate-400 font-mono whitespace-pre-line leading-relaxed">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-pre-line leading-relaxed">
                     Auto-generated legal conveyance deed will be hashed with Keccak-256 and committed on-chain as saleDocHash.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-800 flex justify-end space-x-2">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end space-x-2">
               <button
                 onClick={() => setSellModalPlot(null)}
-                className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -825,26 +825,26 @@ export const MePage: React.FC = () => {
 
       {/* Dispute Modal */}
       {disputeModalPlotId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100 space-y-4">
-            <div className="flex items-center space-x-2 pb-3 border-b border-slate-800">
-              <ShieldAlert className="w-5 h-5 text-red-400" />
-              <h3 className="font-extrabold text-base text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4">
+            <div className="flex items-center space-x-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <ShieldAlert className="w-5 h-5 text-red-600 dark:text-red-400" />
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
                 Raise Dispute on Plot #{disputeModalPlotId}
               </h3>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               Raising a dispute writes an immutable reason hash to Monad and freezes the plot, blocking all title transfers until resolved by the Registrar witness.
             </p>
 
             <div>
-              <label className="block text-slate-400 text-xs mb-1 font-medium">Dispute Reason</label>
+              <label className="block text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">Dispute Reason</label>
               <textarea
                 value={disputeReason}
                 onChange={(e) => setDisputeReason(e.target.value)}
                 rows={3}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-red-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
                 placeholder="Describe reason for dispute..."
               />
             </div>
@@ -852,7 +852,7 @@ export const MePage: React.FC = () => {
             <div className="flex justify-end space-x-2 pt-2">
               <button
                 onClick={() => setDisputeModalPlotId(null)}
-                className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>

@@ -286,17 +286,17 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   };
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-slate-800 shadow-xl bg-slate-950`}>
+    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-md dark:shadow-xl bg-slate-100 dark:bg-slate-950`}>
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Floating Map Controls */}
       <div className="absolute top-3 left-3 z-[400] flex items-center space-x-2">
         <button
           onClick={toggleTileMode}
-          className="bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 shadow-lg transition"
+          className="bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 shadow-lg transition"
           title="Toggle Satellite / Street Map"
         >
-          <Layers className="w-3.5 h-3.5 text-emerald-400" />
+          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>{tileMode === 'satellite' ? 'Satellite 🛰️' : 'Street Map 🗺️'}</span>
         </button>
       </div>
@@ -304,16 +304,16 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       <div className="absolute top-3 right-3 z-[400] flex items-center space-x-2">
         <button
           onClick={recenter}
-          className="bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md p-2 rounded-xl text-xs shadow-lg transition"
+          className="bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 backdrop-blur-md p-2 rounded-xl text-xs shadow-lg transition"
           title="Recenter Map"
         >
-          <Crosshair className="w-4 h-4 text-slate-300" />
+          <Crosshair className="w-4 h-4 text-slate-700 dark:text-slate-300" />
         </button>
       </div>
 
       {isDrawing && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/95 border border-emerald-500/50 backdrop-blur-md px-4 py-2 rounded-xl shadow-2xl text-xs text-white flex items-center space-x-3">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-slate-900/95 border border-emerald-500/50 backdrop-blur-md px-4 py-2 rounded-xl shadow-2xl text-xs text-slate-900 dark:text-white flex items-center space-x-3">
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
           <span>
             Surveying: Click 4 corners on the satellite map ({drawnCount}/4 vertices placed)
           </span>
@@ -324,7 +324,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
                 setDrawnCount(0);
                 layersRef.current.drawGroup?.clearLayers();
               }}
-              className="text-xs text-red-400 hover:underline font-mono ml-2"
+              className="text-xs text-red-600 dark:text-red-400 hover:underline font-mono ml-2"
             >
               Reset
             </button>
