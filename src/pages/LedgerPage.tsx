@@ -18,6 +18,7 @@ import {
   shortAddress,
   shortHash,
   formatMon,
+  isRealExplorerTx,
   ZERO_ADDRESS,
 } from '../utils/crypto';
 import { subscribePlots, subscribeWallets, getDocument } from '../services/db';
@@ -402,7 +403,7 @@ export const LedgerPage: React.FC = () => {
                               <Copy className="w-3.5 h-3.5" />
                             )}
                           </button>
-                          {deed.transactionHash && (
+                          {deed.transactionHash && isRealExplorerTx(deed.transactionHash) ? (
                             <a
                               href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}
                               target="_blank"
@@ -413,7 +414,14 @@ export const LedgerPage: React.FC = () => {
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
-                          )}
+                          ) : deed.transactionHash ? (
+                            <span
+                              className="text-[10px] font-mono text-slate-400 dark:text-slate-500 px-1"
+                              title={`Simulated tx: ${deed.transactionHash}`}
+                            >
+                              Sim
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

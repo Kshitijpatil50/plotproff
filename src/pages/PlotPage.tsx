@@ -16,11 +16,13 @@ import {
   ArrowRight,
   RefreshCw,
   Lock,
+  Coins,
 } from 'lucide-react';
 import { CONTRACT_ADDRESS, MONAD_TESTNET } from '../config';
 import type {
   PlotDoc,
   WalletDoc,
+  DisputeDoc,
   DocumentDoc,
   DeedRecord,
   OnChainPlot,
@@ -33,6 +35,7 @@ import {
   shortHash,
   formatMon,
   computeDocumentHash,
+  isRealExplorerTx,
   ZERO_ADDRESS,
   ZERO_HASH,
 } from '../utils/crypto';
@@ -40,6 +43,7 @@ import {
   getPlotDoc,
   subscribeWallets,
   subscribePlots,
+  subscribeDisputes,
   getDocument,
 } from '../services/db';
 import {
@@ -62,9 +66,12 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
   const [plotDoc, setPlotDoc] = useState<PlotDoc | null>(null);
   const [allPlots, setAllPlots] = useState<PlotDoc[]>([]);
   const [wallets, setWallets] = useState<Record<string, WalletDoc>>({});
+  const [disputes, setDisputes] = useState<Record<number, DisputeDoc>>({});
   const [onChain, setOnChain] = useState<OnChainPlot | null>(null);
   const [sale, setSale] = useState<OnChainSale | null>(null);
   const [deeds, setDeeds] = useState<DeedRecord[]>([]);
+  const [mapViewMode, setMapViewMode] = useState<'parcel' | 'grid'>('parcel');
+  const [gridStatuses, setGridStatuses] = useState<Record<number, PlotStatus>>({});
   const [boundaryCheck, setBoundaryCheck] = useState<{
     valid: boolean;
     registered: boolean;
@@ -123,13 +130,37 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
 
     const unsubWallets = subscribeWallets(setWallets);
     const unsubPlots = subscribePlots(setAllPlots);
+    const unsubDisputes = subscribeDisputes(setDisputes);
     const unsubChain = subscribeChainUpdates(loadPlotData);
     return () => {
       unsubWallets();
       unsubPlots();
+      unsubDisputes();
       unsubChain();
     };
   }, [plotId]);
+
+  useEffect(() => {
+    if (mapViewMode !== 'grid' || allPlots.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const statusMap: Record<number, PlotStatus> = {};
+      await Promise.all(
+        allPlots.map(async (p) => {
+          try {
+            const [cp, cs] = await Promise.all([fetchPlotState(p.id), fetchSaleState(p.id)]);
+            statusMap[p.id] = cp.frozen ? 'disputed_frozen' : cs.active ? 'sale_pending' : 'clear';
+          } catch {
+            statusMap[p.id] = 'clear';
+          }
+        })
+      );
+      if (!cancelled) setGridStatuses(statusMap);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mapViewMode, allPlots, onChain, sale]);
 
   useEffect(() => {
     const current = allPlots.find((p) => p.id === plotId);
@@ -415,25 +446,104 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
         <div className="lg:col-span-8 space-y-5">
           {/* Map Frame */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <h2 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                   Geofenced Cadastral Boundary
                 </h2>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                {plotDoc?.polygon?.length || 4} Survey Vertices
-              </span>
+              <div className="flex items-center gap-3">
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-0.5 text-[11px] font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setMapViewMode('parcel')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      mapViewMode === 'parcel'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    This Parcel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapViewMode('grid')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      mapViewMode === 'grid'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    All Cadastre ({allPlots.length})
+                  </button>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums hidden sm:inline">
+                  {plotDoc?.polygon?.length || 4} Vertices
+                </span>
+              </div>
             </div>
 
             <LeafletMap
-              highlightPolygon={plotDoc?.polygon}
+              plots={mapViewMode === 'grid' ? allPlots : []}
+              highlightPolygon={mapViewMode === 'parcel' ? plotDoc?.polygon : undefined}
               selectedPlotId={plotId}
-              plotStatuses={plotStatusesMap}
+              plotStatuses={mapViewMode === 'grid' ? gridStatuses : plotStatusesMap}
+              onPlotClick={(id) => {
+                if (id !== plotId) {
+                  window.location.hash = `#/plot/${id}`;
+                }
+              }}
               heightClass="h-[360px] sm:h-[420px]"
             />
           </div>
+
+          {/* Active Escrow Conveyance Context */}
+          {status === 'sale_pending' && sale?.active && (
+            <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5 text-xs">
+                  <h3 className="font-bold text-sm text-amber-950 dark:text-amber-200">
+                    Active Sale Escrow · {formatMon(sale.price)} MON
+                  </h3>
+                  <p className="text-amber-900/90 dark:text-amber-300/90">
+                    Buyer: <span className="font-semibold">{getPartyDisplay(sale.buyer)}</span> ·{' '}
+                    <span className="font-semibold">
+                      {sale.paid ? 'Escrow Funded (Ready for Witness)' : 'Awaiting Buyer Deposit'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => handleOpenDoc(sale.documentHash, 'sale')}
+                className="px-3 py-1.5 bg-white dark:bg-[#111827] hover:bg-amber-100/60 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Inspect Sale Agreement</span>
+              </button>
+            </div>
+          )}
+
+          {/* Active Dispute Context */}
+          {status === 'disputed_frozen' && (
+            <div className="bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-700/60 rounded-xl p-4 flex items-start gap-3">
+              <Lock className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 text-xs">
+                <h3 className="font-bold text-sm text-red-950 dark:text-red-200">
+                  Title Frozen by Active Dispute
+                </h3>
+                <p className="text-red-900/90 dark:text-red-300/90">
+                  Reason: {disputes[plotId]?.reason || 'Active smart-contract title freeze recorded on-chain.'}
+                </p>
+                {disputes[plotId]?.by && (
+                  <p className="font-mono text-[11px] text-red-800/80 dark:text-red-400/80">
+                    Filed by: {getPartyDisplay(disputes[plotId].by)} · Transfers locked until Registrar resolution.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Unified Cryptographic Audit Panel */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
@@ -461,9 +571,16 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
                       ? 'Boundary matches on-chain cryptographic record'
                       : 'Boundary Alert: Map coordinates diverge from on-chain hash'}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                    Boundary Hash: {shortHash(boundaryCheck.computedHash || plotDoc?.boundaryHash || onChain?.boundaryHash)}
-                  </p>
+                  {boundaryCheck.registered && !boundaryCheck.valid ? (
+                    <div className="text-[11px] font-mono mt-1 space-y-0.5 text-red-700 dark:text-red-300">
+                      <p>Map Computed: {shortHash(boundaryCheck.computedHash || '')}</p>
+                      <p>On-Chain Truth: {shortHash(boundaryCheck.onChainHash || '')}</p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                      Boundary Hash: {shortHash(boundaryCheck.computedHash || plotDoc?.boundaryHash || onChain?.boundaryHash)}
+                    </p>
+                  )}
                 </div>
               </div>
               <span
@@ -741,7 +858,7 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
                       </span>
                     )}
 
-                    {deed.transactionHash && (
+                    {deed.transactionHash && isRealExplorerTx(deed.transactionHash) ? (
                       <a
                         href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}
                         target="_blank"
@@ -752,7 +869,14 @@ export const PlotPage: React.FC<PlotPageProps> = ({ plotId }) => {
                       >
                         <ExternalLink className="w-4 h-4" />
                       </a>
-                    )}
+                    ) : deed.transactionHash ? (
+                      <span
+                        className="text-[11px] font-mono text-slate-400 dark:text-slate-500 px-1.5"
+                        title={`Local simulator transaction ${deed.transactionHash}`}
+                      >
+                        Sim Tx
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               );

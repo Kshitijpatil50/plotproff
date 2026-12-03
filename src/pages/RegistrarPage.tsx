@@ -16,8 +16,10 @@ import {
   Eye,
   EyeOff,
   X,
+  Layers,
+  Users,
 } from 'lucide-react';
-import { MONAD_TESTNET } from '../config';
+import { MONAD_TESTNET, MAP_CENTER } from '../config';
 import type {
   PlotDoc,
   WalletDoc,
@@ -34,6 +36,7 @@ import {
   computePolygonAreaSqm,
   computeDocumentHash,
   generateTitleRecordText,
+  isRealExplorerTx,
   ZERO_ADDRESS,
 } from '../utils/crypto';
 import {
@@ -79,6 +82,12 @@ export const RegistrarPage: React.FC = () => {
   const [disputedPlots, setDisputedPlots] = useState<
     Array<{ plotId: number; doc: PlotDoc; dispute: DisputeDoc }>
   >([]);
+  const [plotStates, setPlotStates] = useState<
+    Record<number, { plot: OnChainPlot; sale: OnChainSale }>
+  >({});
+  const [registryTab, setRegistryTab] = useState<'parcels' | 'wallets'>('parcels');
+  const [quickAssignTargets, setQuickAssignTargets] = useState<Record<number, string>>({});
+  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
 
   const [isLoopRunning, setIsLoopRunning] = useState<boolean>(false);
   const [autoAssignPlot, setAutoAssignPlot] = useState<boolean>(true);
@@ -174,10 +183,16 @@ export const RegistrarPage: React.FC = () => {
   }, [inMemoryKey]);
 
   const scanSalesAndDisputes = async () => {
-    if (plots.length === 0) return;
+    if (plots.length === 0) {
+      setPlotStates({});
+      setReadySales([]);
+      setDisputedPlots([]);
+      return;
+    }
 
     const ready: Array<{ plotId: number; doc: PlotDoc; sale: OnChainSale; plot: OnChainPlot }> = [];
     const disp: Array<{ plotId: number; doc: PlotDoc; dispute: DisputeDoc }> = [];
+    const nextPlotStates: Record<number, { plot: OnChainPlot; sale: OnChainSale }> = {};
 
     for (const p of plots) {
       try {
@@ -185,6 +200,8 @@ export const RegistrarPage: React.FC = () => {
           fetchPlotState(p.id),
           fetchSaleState(p.id),
         ]);
+
+        nextPlotStates[p.id] = { plot: cPlot, sale: cSale };
 
         if (cSale.active && cSale.paid) {
           ready.push({ plotId: p.id, doc: p, sale: cSale, plot: cPlot });
@@ -207,6 +224,7 @@ export const RegistrarPage: React.FC = () => {
       }
     }
 
+    setPlotStates(nextPlotStates);
     setReadySales(ready);
     setDisputedPlots(disp);
   };
@@ -468,6 +486,110 @@ export const RegistrarPage: React.FC = () => {
     await scanSalesAndDisputes();
   };
 
+  const handleQuickAssignPlot = async (plotDoc: PlotDoc, targetAddr: string) => {
+    if (!inMemoryKey || !/^0x[a-fA-F0-9]{40}$/.test(targetAddr)) {
+      addLog('Select a valid trader wallet address before minting.', 'error');
+      return;
+    }
+
+    const actionKey = `assign_${plotDoc.id}`;
+    setBusyActionKey(actionKey);
+    try {
+      const ownerAddr = targetAddr as Address;
+      addLog(`Minting Plot #${plotDoc.id} (Survey ${plotDoc.surveyNo}) to ${shortAddress(ownerAddr)}...`, 'info');
+
+      const titleText = generateTitleRecordText({
+        plotId: plotDoc.id,
+        surveyNo: plotDoc.surveyNo,
+        village: plotDoc.village,
+        areaSqm: plotDoc.areaSqm,
+        owner: ownerAddr,
+        boundaryHash: plotDoc.boundaryHash,
+        date: new Date().toISOString(),
+      });
+      const titleDocHash = computeDocumentHash(titleText);
+
+      await saveDocument({
+        hash: titleDocHash,
+        name: `Title-Record-Plot-${plotDoc.id}.txt`,
+        mime: 'text/plain',
+        size: titleText.length,
+        kind: 'title',
+        plotId: plotDoc.id,
+        createdBy: registrarAddress || ZERO_ADDRESS,
+        createdAt: Date.now(),
+        text: titleText,
+      });
+
+      const regTx = await callRegisterPlot(inMemoryKey as `0x${string}`, {
+        plotId: plotDoc.id,
+        owner: ownerAddr,
+        surveyNo: plotDoc.surveyNo,
+        village: plotDoc.village,
+        areaSqm: plotDoc.areaSqm,
+        boundaryHash: plotDoc.boundaryHash,
+        titleDocHash,
+      });
+
+      const existingWallet = wallets[ownerAddr.toLowerCase()];
+      if (existingWallet && existingWallet.assignedPlot === null) {
+        await saveWallet({
+          ...existingWallet,
+          assignedPlot: plotDoc.id,
+          ts: Date.now(),
+        });
+      }
+
+      addLog(`Plot #${plotDoc.id} registered and minted to ${existingWallet?.nick || shortAddress(ownerAddr)}.`, 'success', regTx);
+      await refreshRegistrarState();
+      await scanSalesAndDisputes();
+    } catch (err: any) {
+      addLog(`Quick-assign error: ${formatContractError(err)}`, 'error');
+    } finally {
+      setBusyActionKey(null);
+    }
+  };
+
+  const handleManualDrip = async (targetWallet: WalletDoc) => {
+    if (!inMemoryKey) return;
+    const actionKey = `drip_${targetWallet.address.toLowerCase()}`;
+    setBusyActionKey(actionKey);
+    try {
+      addLog(`Manual Drip: Sending 0.3 MON to ${targetWallet.nick} (${shortAddress(targetWallet.address)})...`, 'info');
+      const dripTx = await sendNativeDrip(inMemoryKey as `0x${string}`, targetWallet.address, '0.3');
+      setDripCount((c) => c + 1);
+      await saveWallet({
+        ...targetWallet,
+        dripped: true,
+        ts: Date.now(),
+      });
+      addLog(`Manual 0.3 MON drip sent to ${targetWallet.nick}.`, 'success', dripTx);
+      await refreshRegistrarState();
+    } catch (err: any) {
+      addLog(`Manual drip error: ${formatContractError(err)}`, 'error');
+    } finally {
+      setBusyActionKey(null);
+    }
+  };
+
+  const handleUseSampleSurveyCoords = () => {
+    const idx = plots.length;
+    const offsetLat = ((idx % 4) - 1.5) * 0.00055;
+    const offsetLng = (Math.floor(idx / 4) - 1) * 0.00055;
+    const baseLat = MAP_CENTER[0] + offsetLat;
+    const baseLng = MAP_CENTER[1] + offsetLng;
+    setManualPolygon([
+      [baseLat, baseLng],
+      [baseLat, baseLng + 0.00028],
+      [baseLat - 0.00022, baseLng + 0.00028],
+      [baseLat - 0.00022, baseLng],
+    ]);
+    setManualSurveyNo(`202/${idx + 1}`);
+    if (!manualOwner && walletList.length > 0) {
+      setManualOwner(walletList[0].address);
+    }
+  };
+
   const walletList = Object.values(wallets);
   const pendingWalletCount = walletList.filter((w) => !w.dripped).length;
   const fundedWalletCount = walletList.length - pendingWalletCount;
@@ -490,6 +612,16 @@ export const RegistrarPage: React.FC = () => {
               <span className="text-slate-300 dark:text-slate-700">·</span>
               <span className="text-xs font-mono font-medium text-amber-700 dark:text-amber-400">
                 Notary Console
+              </span>
+              <span className="text-slate-300 dark:text-slate-700">·</span>
+              <span
+                className={`text-xs font-mono font-medium ${
+                  isRealContractConfigured()
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {isRealContractConfigured() ? 'Monad Testnet Live' : 'Local Simulator Mode'}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -648,32 +780,44 @@ export const RegistrarPage: React.FC = () => {
 
           {/* Manual 4-Corner Surveyor Tool */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   Manual 4-Corner Cadastre Survey
                 </h3>
               </div>
-              <button
-                onClick={() => {
-                  setIsManualDrawing(!isManualDrawing);
-                  setManualPolygon([]);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
-                  isManualDrawing
-                    ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-700'
-                    : 'bg-blue-600 hover:bg-blue-500 text-white'
-                }`}
-              >
-                {isManualDrawing ? 'Cancel Survey' : 'Start 4-Corner Survey'}
-              </button>
+              <div className="flex items-center gap-2">
+                {isManualDrawing && (
+                  <button
+                    type="button"
+                    onClick={handleUseSampleSurveyCoords}
+                    className="px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition whitespace-nowrap"
+                  >
+                    Use Sample Coords
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setIsManualDrawing(!isManualDrawing);
+                    setManualPolygon([]);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                    isManualDrawing
+                      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-700'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white'
+                  }`}
+                >
+                  {isManualDrawing ? 'Cancel Survey' : 'Start 4-Corner Survey'}
+                </button>
+              </div>
             </div>
 
             {isManualDrawing && (
               <div className="space-y-4">
                 <LeafletMap
                   isDrawing={true}
+                  highlightPolygon={manualPolygon.length === 4 ? manualPolygon : undefined}
                   onPolygonDrawn={(pts) => setManualPolygon(pts)}
                   onDrawingReset={() => setManualPolygon([])}
                   heightClass="h-64"
@@ -914,15 +1058,21 @@ export const RegistrarPage: React.FC = () => {
                       {log.msg}
                     </span>
                     {log.txHash && (
-                      <a
-                        href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${log.txHash}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 dark:text-blue-400 hover:underline ml-1.5 inline-flex items-center gap-0.5"
-                      >
-                        <span>tx</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
+                      isRealExplorerTx(log.txHash) ? (
+                        <a
+                          href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${log.txHash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 dark:text-blue-400 hover:underline ml-1.5 inline-flex items-center gap-0.5"
+                        >
+                          <span>tx</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500 ml-1.5">
+                          ({shortHash(log.txHash)})
+                        </span>
+                      )
                     )}
                   </div>
                 ))
@@ -930,6 +1080,220 @@ export const RegistrarPage: React.FC = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Cadastre Registry & Trader Directory */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+              Cadastre Registry &amp; Trader Directory
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Inspect on-chain parcel status, mint unassigned plots to traders, or drip starter MON manually.
+            </p>
+          </div>
+
+          <div className="inline-flex items-center bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 rounded-lg p-0.5">
+            <button
+              type="button"
+              onClick={() => setRegistryTab('parcels')}
+              className={`px-3 py-1 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+                registryTab === 'parcels'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Parcels ({plots.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegistryTab('wallets')}
+              className={`px-3 py-1 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+                registryTab === 'wallets'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Trader Wallets ({walletList.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {registryTab === 'parcels' ? (
+          plots.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              No cadastre plots seeded yet. Click &ldquo;Seed 12 Demo Plots&rdquo; above to initialize parcels.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-4">Parcel</th>
+                    <th className="py-2.5 px-4">Sector &amp; Area</th>
+                    <th className="py-2.5 px-4">On-Chain Status</th>
+                    <th className="py-2.5 px-4">Legal Owner</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {plots.map((p) => {
+                    const state = plotStates[p.id];
+                    const exists = Boolean(state?.plot?.exists);
+                    const frozen = Boolean(state?.plot?.frozen);
+                    const saleActive = Boolean(state?.sale?.active);
+                    const salePaid = Boolean(state?.sale?.paid);
+                    const ownerAddr = state?.plot?.owner;
+                    const ownerNick = ownerAddr ? wallets[ownerAddr.toLowerCase()]?.nick : undefined;
+                    const selectedTarget =
+                      quickAssignTargets[p.id] ?? (walletList.length > 0 ? walletList[0].address : '');
+                    const isBusy = busyActionKey === `assign_${p.id}`;
+
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                          <a href={`#/plot/${p.id}`} className="hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-slate-300 dark:decoration-slate-700">
+                            Plot #{p.id}
+                          </a>{' '}
+                          <span className="text-slate-400 font-normal">·</span>{' '}
+                          <span className="font-mono text-slate-600 dark:text-slate-300">{p.surveyNo}</span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                          {p.village} · {p.areaSqm} m²
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {!exists ? (
+                            <span className="text-slate-500 dark:text-slate-400 font-mono">Unassigned</span>
+                          ) : frozen ? (
+                            <span className="text-red-600 dark:text-red-400 font-semibold">Frozen · Disputed</span>
+                          ) : saleActive ? (
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                              Sale Active {salePaid ? '(Escrow Paid)' : '(Awaiting Buyer)'}
+                            </span>
+                          ) : (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Clear Title</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {exists && ownerAddr ? (
+                            <span>
+                              {ownerNick ? `${ownerNick} · ` : ''}
+                              {shortAddress(ownerAddr)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          {!exists ? (
+                            walletList.length > 0 ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <select
+                                  aria-label={`Select target wallet for Plot #${p.id}`}
+                                  value={selectedTarget}
+                                  onChange={(e) =>
+                                    setQuickAssignTargets((prev) => ({ ...prev, [p.id]: e.target.value }))
+                                  }
+                                  className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                                >
+                                  {walletList.map((w) => (
+                                    <option key={w.address} value={w.address}>
+                                      {w.nick} ({shortAddress(w.address)})
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickAssignPlot(p, selectedTarget)}
+                                  disabled={!inMemoryKey || !selectedTarget || isBusy}
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-semibold transition disabled:opacity-50"
+                                >
+                                  {isBusy ? 'Minting...' : 'Mint to Wallet'}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Open /#/me to create wallet</span>
+                            )
+                          ) : (
+                            <a
+                              href={`#/plot/${p.id}`}
+                              className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-medium inline-block"
+                            >
+                              Open Deed
+                            </a>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : walletList.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+            No trader wallets detected yet. Open the Trader Wallet page to generate a burner signer.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="py-2.5 px-4">Trader Alias</th>
+                  <th className="py-2.5 px-4">Wallet Address</th>
+                  <th className="py-2.5 px-4">Starter Drip</th>
+                  <th className="py-2.5 px-4">Assigned Plot</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {walletList.map((w) => {
+                  const isDripping = busyActionKey === `drip_${w.address.toLowerCase()}`;
+                  return (
+                    <tr key={w.address} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                        {w.nick}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {shortAddress(w.address)}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {w.dripped ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Funded (0.3+ MON)</span>
+                        ) : (
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold">Pending Starter MON</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {w.assignedPlot !== null ? (
+                          <a href={`#/plot/${w.assignedPlot}`} className="text-emerald-600 dark:text-emerald-400 hover:underline">
+                            Plot #{w.assignedPlot}
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">None</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleManualDrip(w)}
+                          disabled={!inMemoryKey || isDripping}
+                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-[11px] font-bold transition disabled:opacity-50 inline-flex items-center gap-1"
+                        >
+                          <Coins className="w-3 h-3" />
+                          <span>{isDripping ? 'Sending...' : 'Send 0.3 MON'}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Reset Confirmation Modal */}

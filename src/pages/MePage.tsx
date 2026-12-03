@@ -12,11 +12,14 @@ import {
   Upload,
   Eye,
   X,
+  FileText,
+  UserPlus,
 } from 'lucide-react';
 import { MONAD_TESTNET } from '../config';
 import type {
   PlotDoc,
   WalletDoc,
+  DocumentDoc,
   OnChainPlot,
   OnChainSale,
   Address,
@@ -28,6 +31,7 @@ import {
   shortHash,
   computeDocumentHash,
   generateSaleAgreementText,
+  isRealExplorerTx,
 } from '../utils/crypto';
 import {
   subscribeWallets,
@@ -36,9 +40,13 @@ import {
   saveDispute,
   saveBlocked,
   saveDocument,
+  getDocument,
 } from '../services/db';
 import {
   getOrCreateBurnerWallet,
+  getBurnerProfiles,
+  switchBurnerProfile,
+  createNewBurnerProfile,
   fetchBalance,
   fetchPlotState,
   fetchSaleState,
@@ -50,9 +58,11 @@ import {
   subscribeChainUpdates,
 } from '../services/blockchain';
 import { NFTCard } from '../components/NFTCard';
+import { DocumentViewerModal } from '../components/DocumentViewerModal';
 
 export const MePage: React.FC = () => {
   const [burner, setBurner] = useState<{ account: any; privateKey: `0x${string}` } | null>(null);
+  const [profiles, setProfiles] = useState<Array<{ address: Address; privateKey: `0x${string}` }>>([]);
   const [balance, setBalance] = useState<bigint>(0n);
   const [nickname, setNickname] = useState('');
   const [isEditingNick, setIsEditingNick] = useState(false);
@@ -66,6 +76,7 @@ export const MePage: React.FC = () => {
 
   const [isTxPending, setIsTxPending] = useState(false);
   const [txNotice, setTxNotice] = useState<{ type: 'success' | 'error' | 'blocked'; msg: string; txHash?: string } | null>(null);
+  const [activeModalDoc, setActiveModalDoc] = useState<DocumentDoc | null>(null);
 
   // Propose Sale Modal State
   const [sellModalPlot, setSellModalPlot] = useState<{ plotId: number; surveyNo: string } | null>(null);
@@ -81,6 +92,7 @@ export const MePage: React.FC = () => {
   useEffect(() => {
     const w = getOrCreateBurnerWallet();
     setBurner(w);
+    setProfiles(getBurnerProfiles());
   }, []);
 
   useEffect(() => {
@@ -191,6 +203,41 @@ export const MePage: React.FC = () => {
       ts: Date.now(),
     });
     setIsEditingNick(false);
+  };
+
+  const handleSwitchProfile = (privateKey: `0x${string}`) => {
+    const switched = switchBurnerProfile(privateKey);
+    setBurner(switched);
+    setProfiles(getBurnerProfiles());
+    setIsEditingNick(false);
+    setTxNotice(null);
+    setSellModalPlot(null);
+    setDisputeModalPlotId(null);
+  };
+
+  const handleCreateNewProfile = () => {
+    const created = createNewBurnerProfile();
+    setBurner(created);
+    setProfiles(getBurnerProfiles());
+    setIsEditingNick(false);
+    setSellModalPlot(null);
+    setDisputeModalPlotId(null);
+    setTxNotice({
+      type: 'success',
+      msg: `Created trader account ${shortAddress(created.account.address)}. Drip starter MON from Registrar to fund.`,
+    });
+  };
+
+  const handleInspectAgreement = async (docHash: Hash, plotId: number) => {
+    const doc = await getDocument(docHash);
+    if (doc) {
+      setActiveModalDoc(doc);
+    } else {
+      setTxNotice({
+        type: 'error',
+        msg: `Agreement payload (${shortHash(docHash)}) for Plot #${plotId} is not present in local cache.`,
+      });
+    }
   };
 
   const handleOpenSellModal = (plotId: number, surveyNo: string) => {
@@ -449,6 +496,12 @@ export const MePage: React.FC = () => {
   const otherWalletsList = Object.values(allWallets).filter(
     (w) => w.address.toLowerCase() !== burner?.account.address.toLowerCase()
   );
+  const trimmedSellBuyer = sellBuyerAddr.trim();
+  const isSelfBuyer =
+    Boolean(burner && trimmedSellBuyer) &&
+    trimmedSellBuyer.toLowerCase() === burner?.account.address.toLowerCase();
+  const isValidBuyerAddr = /^0x[a-fA-F0-9]{40}$/.test(trimmedSellBuyer);
+  const isValidSalePrice = Boolean(sellPriceMon.trim()) && !isNaN(Number(sellPriceMon.trim())) && Number(sellPriceMon.trim()) > 0;
 
   return (
     <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -495,7 +548,7 @@ export const MePage: React.FC = () => {
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Burner Signer</span>
             </div>
 
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
                 {shortAddress(burner?.account.address)}
               </span>
@@ -514,6 +567,41 @@ export const MePage: React.FC = () => {
               >
                 {copiedAddr ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
+
+              {profiles.length > 0 && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="Switch local trader wallet"
+                      value={burner?.privateKey || ''}
+                      onChange={(e) => {
+                        if (e.target.value) handleSwitchProfile(e.target.value as `0x${string}`);
+                      }}
+                      className="bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
+                    >
+                      {profiles.map((p) => {
+                        const w = allWallets[p.address.toLowerCase()];
+                        const label = w?.nick || `Trader-${p.address.substring(2, 6)}`;
+                        return (
+                          <option key={p.privateKey} value={p.privateKey}>
+                            {label} ({shortAddress(p.address)})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleCreateNewProfile}
+                      className="px-2 py-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-medium transition inline-flex items-center gap-1 whitespace-nowrap"
+                      title="Create a second trader burner wallet in this browser to test Buyer/Seller flows"
+                    >
+                      <UserPlus className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>New Trader</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -572,15 +660,21 @@ export const MePage: React.FC = () => {
             <div>
               <p className="text-sm font-semibold">{txNotice.msg}</p>
               {txNotice.txHash && (
-                <a
-                  href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${txNotice.txHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-emerald-700 dark:text-emerald-400 underline font-mono mt-1 inline-flex items-center gap-1"
-                >
-                  <span>View on MonadVision</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                isRealExplorerTx(txNotice.txHash) ? (
+                  <a
+                    href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${txNotice.txHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-emerald-700 dark:text-emerald-400 underline font-mono mt-1 inline-flex items-center gap-1"
+                  >
+                    <span>View on MonadVision</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-1 block">
+                    Simulator Tx · {shortHash(txNotice.txHash)}
+                  </span>
+                )
               )}
             </div>
           </div>
@@ -607,6 +701,7 @@ export const MePage: React.FC = () => {
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {incomingOffers.map((item) => {
               const alreadyPaid = item.sale.paid;
+              const hasInsufficientFunds = !alreadyPaid && balance < item.sale.price;
 
               return (
                 <div
@@ -628,9 +723,23 @@ export const MePage: React.FC = () => {
                         ? 'Escrow deposit confirmed. Awaiting Registrar witness signature to finalize transfer.'
                         : 'Sale deed proposed. Deposit exact MON into contract escrow to lock purchase.'}
                     </p>
+                    {hasInsufficientFunds && (
+                      <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1 tabular-nums">
+                        Insufficient MON balance ({formatMon(balance)} MON available · {formatMon(item.sale.price)} MON required).
+                      </p>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleInspectAgreement(item.sale.documentHash, item.plotId)}
+                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>View Agreement</span>
+                    </button>
+
                     <a
                       href={`#/plot/${item.plotId}`}
                       className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium whitespace-nowrap"
@@ -638,14 +747,33 @@ export const MePage: React.FC = () => {
                       Inspect Plot
                     </a>
 
-                    {!alreadyPaid && (
+                    {!alreadyPaid ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleCancelSale(item.plotId)}
+                          disabled={isTxPending}
+                          className="px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition disabled:opacity-50 whitespace-nowrap"
+                        >
+                          Decline
+                        </button>
+                        <button
+                          onClick={() => handlePayForPlot(item.plotId, item.sale.price)}
+                          disabled={isTxPending || hasInsufficientFunds}
+                          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          <span>Pay {formatMon(item.sale.price)} MON</span>
+                        </button>
+                      </>
+                    ) : (
                       <button
-                        onClick={() => handlePayForPlot(item.plotId, item.sale.price)}
+                        type="button"
+                        onClick={() => handleCancelSale(item.plotId)}
                         disabled={isTxPending}
-                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                        className="px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition disabled:opacity-50 whitespace-nowrap"
                       >
-                        <Coins className="w-3.5 h-3.5" />
-                        <span>Pay {formatMon(item.sale.price)} MON</span>
+                        Cancel Escrow
                       </button>
                     )}
                   </div>
@@ -696,16 +824,34 @@ export const MePage: React.FC = () => {
                     compact={true}
                   />
 
-                  <div className="text-xs flex items-center justify-between border-y border-slate-100 dark:border-slate-800 py-2">
-                    <span className="text-slate-500 dark:text-slate-400">Status</span>
-                    {isFrozen ? (
-                      <span className="text-red-700 dark:text-red-400 font-semibold">Disputed · Frozen</span>
-                    ) : hasActiveSale ? (
-                      <span className="text-amber-700 dark:text-amber-400 font-semibold tabular-nums">
-                        Sale Active · {formatMon(sale.price)} MON {sale.paid ? '(Paid)' : ''}
-                      </span>
-                    ) : (
-                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Clear Title</span>
+                  <div className="text-xs border-y border-slate-100 dark:border-slate-800 py-2 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">Status</span>
+                      {isFrozen ? (
+                        <span className="text-red-700 dark:text-red-400 font-semibold">Disputed · Frozen</span>
+                      ) : hasActiveSale ? (
+                        <span className="text-amber-700 dark:text-amber-400 font-semibold tabular-nums">
+                          Sale Active · {formatMon(sale.price)} MON {sale.paid ? '(Paid)' : ''}
+                        </span>
+                      ) : (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Clear Title</span>
+                      )}
+                    </div>
+
+                    {hasActiveSale && (
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400 font-mono truncate">
+                          Buyer: {allWallets[sale.buyer.toLowerCase()]?.nick || shortAddress(sale.buyer)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleInspectAgreement(sale.documentHash, doc.id)}
+                          className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium inline-flex items-center gap-1 shrink-0"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>Agreement</span>
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -818,6 +964,16 @@ export const MePage: React.FC = () => {
                   placeholder="0x... buyer wallet address"
                   className="w-full bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
                 />
+                {trimmedSellBuyer.length > 0 && !isValidBuyerAddr && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    Enter a valid 42-character EVM address starting with 0x.
+                  </p>
+                )}
+                {isSelfBuyer && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    Buyer address cannot match your own seller address (contract BadBuyer guard).
+                  </p>
+                )}
               </div>
 
               <div>
@@ -904,7 +1060,7 @@ export const MePage: React.FC = () => {
               </button>
               <button
                 onClick={executeProposeSale}
-                disabled={isTxPending || !sellBuyerAddr.trim()}
+                disabled={isTxPending || !isValidBuyerAddr || isSelfBuyer || !isValidSalePrice}
                 className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
               >
                 {isTxPending ? 'Signing on Monad...' : 'Sign & Propose Sale'}
@@ -976,6 +1132,11 @@ export const MePage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <DocumentViewerModal
+        document={activeModalDoc}
+        onClose={() => setActiveModalDoc(null)}
+      />
     </div>
   );
 };

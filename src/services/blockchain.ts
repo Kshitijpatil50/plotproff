@@ -103,6 +103,31 @@ export async function withTransactionLock<T>(action: () => Promise<T>): Promise<
 // BURNER WALLET MANAGEMENT (/#/me)
 // ============================================================================
 
+const BURNER_PROFILES_KEY = 'pp_wallet_profiles';
+
+function readStoredProfiles(): `0x${string}`[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(BURNER_PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((k): k is `0x${string}` => typeof k === 'string' && k.startsWith('0x') && k.length === 66);
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredProfiles(keys: `0x${string}`[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    const unique = Array.from(new Set(keys));
+    localStorage.setItem(BURNER_PROFILES_KEY, JSON.stringify(unique));
+  } catch (e) {
+    console.warn('LocalStorage unavailable for burner profiles:', e);
+  }
+}
+
 export function getOrCreateBurnerWallet(): { account: Account; privateKey: `0x${string}` } {
   if (typeof window === 'undefined') {
     const pk = generatePrivateKey();
@@ -117,6 +142,46 @@ export function getOrCreateBurnerWallet(): { account: Account; privateKey: `0x${
     } catch (e) {
       console.warn('LocalStorage unavailable for burner wallet:', e);
     }
+  }
+
+  const profiles = readStoredProfiles();
+  if (!profiles.includes(pk)) {
+    saveStoredProfiles([...profiles, pk]);
+  }
+
+  return { account: privateKeyToAccount(pk), privateKey: pk };
+}
+
+export function getBurnerProfiles(): Array<{ address: Address; privateKey: `0x${string}` }> {
+  const active = getOrCreateBurnerWallet();
+  const keys = readStoredProfiles();
+  if (!keys.includes(active.privateKey)) {
+    keys.push(active.privateKey);
+    saveStoredProfiles(keys);
+  }
+  return keys.map((k) => ({
+    address: privateKeyToAccount(k).address as Address,
+    privateKey: k,
+  }));
+}
+
+export function switchBurnerProfile(privateKey: `0x${string}`): { account: Account; privateKey: `0x${string}` } {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('pp_wallet', privateKey);
+    const profiles = readStoredProfiles();
+    if (!profiles.includes(privateKey)) {
+      saveStoredProfiles([...profiles, privateKey]);
+    }
+  }
+  return { account: privateKeyToAccount(privateKey), privateKey };
+}
+
+export function createNewBurnerProfile(): { account: Account; privateKey: `0x${string}` } {
+  const pk = generatePrivateKey();
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('pp_wallet', pk);
+    const profiles = readStoredProfiles();
+    saveStoredProfiles([...profiles, pk]);
   }
   return { account: privateKeyToAccount(pk), privateKey: pk };
 }

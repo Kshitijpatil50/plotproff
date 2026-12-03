@@ -10,7 +10,7 @@ import {
 import { MONAD_TESTNET } from '../config';
 import { useTheme } from '../context/ThemeContext';
 import type { PlotDoc, BlockedDoc, DeedRecord, PlotStatus } from '../types';
-import { formatDeedNo, shortAddress, formatMon, ZERO_ADDRESS } from '../utils/crypto';
+import { formatDeedNo, shortAddress, formatMon, isRealExplorerTx, ZERO_ADDRESS } from '../utils/crypto';
 import { subscribePlots, subscribeBlocked } from '../services/db';
 import {
   fetchPlotState,
@@ -307,7 +307,7 @@ export const ScreenPage: React.FC = () => {
                           ? `Block #${deed.blockNumber}`
                           : 'Confirmed'}
                       </span>
-                      {deed.transactionHash && (
+                      {deed.transactionHash && isRealExplorerTx(deed.transactionHash) ? (
                         <a
                           href={`${MONAD_TESTNET.blockExplorers.default.url}/tx/${deed.transactionHash}`}
                           target="_blank"
@@ -318,7 +318,9 @@ export const ScreenPage: React.FC = () => {
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
-                      )}
+                      ) : deed.transactionHash ? (
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500">Sim</span>
+                      ) : null}
                     </div>
                   </div>
                 );

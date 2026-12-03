@@ -172,3 +172,8 @@ export function formatMon(wei?: bigint | string | number): string {
     return '0.00';
   }
 }
+
+export function isRealExplorerTx(txHash?: string | null): boolean {
+  if (!txHash) return false;
+  return /^0x[a-fA-F0-9]{64}$/.test(txHash);
+}
